@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentplans.co/schemas/agent-skill.schema.json",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Lowercase letters, digits and single hyphens, at most 64 characters, not starting or ending with a hyphen. It matches the name of the skill's folder.",
+      "examples": [
+        "expense-approval"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "What the skill does and when to use it, at most 1024 characters."
+    },
+    "license": {
+      "description": "The license the skill is under: a license's name, or the name of a license file in the skill.",
+      "type": "string"
+    },
+    "compatibility": {
+      "description": "What the skill needs from its environment, such as a product, system packages or network access, at most 500 characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "metadata": {
+      "description": "Any other properties, as a map from string keys to string values.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "allowed-tools": {
+      "description": "Tools the skill may use without asking, separated by spaces. Experimental in the standard.",
+      "examples": [
+        "Bash(git:*) Read"
+      ],
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "description"
+  ],
+  "title": "Agent Skill",
+  "description": "The frontmatter of a standard Agent Skill's `SKILL.md`, as the Agent Skills specification (https://agentskills.io/specification) defines it. The Agent Skills project publishes no JSON Schema of its own, so this is that specification written as one, with nothing added. It lists the standard's fields and leaves the object open, so each of the format's files can extend it (`allOf`) and close itself with `unevaluatedProperties: false`: `skill.schema.json` adds nothing, while `workflow.schema.json` and `stage.schema.json` add fields of their own."
+}

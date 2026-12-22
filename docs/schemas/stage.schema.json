@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentplans.co/schemas/stage.schema.json",
+  "type": "object",
+  "title": "Stage",
+  "description": "A stage, `stages/<id>.md`, which is a skill of its own within the workflow. Its frontmatter is an Agent Skill's, whose `name` is the stage's id, and the stage's contract, which the harness enforces: it names the workflow's components it runs and offers, rather than defining them. The body's `# Title` heading titles the stage, and the text below it is the runner's guidance. Paths resolve from the workflow's folder.",
+  "allOf": [
+    {
+      "$ref": "agent-skill.schema.json"
+    }
+  ],
+  "properties": {
+    "preconditions": {
+      "default": [],
+      "description": "What must hold before the stage may be entered. When the runner calls `complete-stage`, the harness checks the destination's preconditions before leaving the current stage. Not on a stage an entry point starts at.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/precondition"
+      }
+    },
+    "collects": {
+      "default": [],
+      "description": "Data keys that must be set before the stage can finish. The runner sets them with `collect-data`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "on_begin": {
+      "default": [],
+      "description": "Effects run as the stage begins, in order. Each can read keys the effects before it returned.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "mcp_servers": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "all"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ]
+          },
+          "guidance": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "tools"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "waits_for": {
+      "type": "object",
+      "properties": {
+        "any_of": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/wait"
+          },
+          "minProperties": 1
+        }
+      },
+      "required": [
+        "any_of"
+      ],
+      "additionalProperties": false
+    },
+    "notify": {
+      "default": [],
+      "description": "Run once after arming all triggers. Only a stage with waits_for can have them. A notifier can call a subagent but cannot start a sub-workflow. A form's link is available as handoffs.<key>.url.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "tools": {
+      "default": [],
+      "description": "Components the runner may call during its turn, by their names, beside the three every turn has (`collect-data`, `complete-stage` and `render-ui`), whose names they can't take. A `ui-design` listed here is one the runner may open with `render-ui`. A tool can read the link of a form in waits_for as handoffs.<key>.url, answered or not.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "on_complete": {
+      "default": [],
+      "description": "Effects run as the stage finishes. They can read the link of a form in waits_for as handoffs.<key>.url.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "next": {
+      "$ref": "#/$defs/next"
+    }
+  },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "next": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "to": {
+                "type": "string"
+              },
+              "when": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "description": "The stage after this one, or a list for the runner to choose from with `complete-stage`. Omit it on the last stage. `when` is prose the runner judges; a rule the harness enforces goes in the next stage's preconditions.",
+      "examples": [
+        "pick-a-date",
+        [
+          {
+            "to": "approved",
+            "when": "The expense is small and ordinary"
+          },
+          {
+            "to": "manager-review",
+            "when": "Anything else"
+          }
+        ]
+      ]
+    },
+    "precondition": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "expression"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifies the condition."
+            },
+            "expression": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": {
+              "default": true,
+              "type": "boolean"
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "expression"
+          ],
+          "additionalProperties": false,
+          "title": "Expression",
+          "description": "Bare CEL over the data, without `${{ }}`.",
+          "examples": [
+            {
+              "kind": "expression",
+              "name": "approved",
+              "expression": "route == \"approve_now\" || decision == \"approved\""
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "child_output"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The data key the child delivers; it identifies the condition."
+            },
+            "from": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `agent` component that started the child."
+            },
+            "required": {
+              "default": true,
+              "type": "boolean"
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "key",
+            "from"
+          ],
+          "additionalProperties": false,
+          "title": "Child output",
+          "description": "Met once a child started by the `agent` component `from` has settled and delivered `key` to the parent."
+        }
+      ],
+      "title": "Precondition",
+      "description": "A condition, required by default. If an unmet required condition has no running child that could satisfy it, the transition is blocked. Otherwise the harness waits for the current execution's children to settle, and the runner resumes in the current stage with their outcomes and calls `complete-stage` again. The runner may pass an optional condition's `name` or `key` in `acknowledgedUnmetConditions` to proceed without it."
+    },
+    "wait": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "form": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `ui-design` component to wait for an answer to."
+            },
+            "returns": {
+              "default": {},
+              "$ref": "workflow.schema.json#/$defs/returns"
+            }
+          },
+          "required": [
+            "form"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reply_to": {
+              "type": "string",
+              "minLength": 1
+            },
+            "returns": {
+              "default": {},
+              "$ref": "workflow.schema.json#/$defs/returns"
+            }
+          },
+          "required": [
+            "reply_to"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "timer": {
+              "$ref": "workflow.schema.json#/$defs/duration"
+            },
+            "returns": {
+              "default": {},
+              "$ref": "workflow.schema.json#/$defs/returns"
+            }
+          },
+          "required": [
+            "timer"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "title": "Trigger",
+      "description": "The first accepted trigger resumes the stage and commits its returns."
+    }
+  }
+}

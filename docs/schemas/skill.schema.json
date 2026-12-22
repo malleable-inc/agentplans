@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentplans.co/schemas/skill.schema.json",
+  "type": "object",
+  "title": "SKILL.md",
+  "description": "A standard Agent Skill whose `metadata.workflow` names its `WORKFLOW.md`, which holds the fields a skill can't. Its frontmatter is an Agent Skill's (`agent-skill.schema.json`), with no fields of its own, so any skill host loads it, the standard's validator passes it, and hosts that refuse other fields accept its upload. It only requires `metadata.workflow`, which is what marks the skill as a workflow. The body below the frontmatter describes the process in prose, with links to the stage files: the runner reads it on every stage, and a harness that only knows skills follows it on its own.",
+  "examples": [
+    {
+      "name": "expense-approval",
+      "description": "Someone submits an expense. Small, ordinary ones are approved on the spot; the rest go to their manager.",
+      "metadata": {
+        "workflow": "WORKFLOW.md"
+      }
+    }
+  ],
+  "allOf": [
+    {
+      "$ref": "agent-skill.schema.json"
+    }
+  ],
+  "required": [
+    "metadata"
+  ],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "workflow": {
+          "type": "string",
+          "description": "The workflow's `WORKFLOW.md`, relative to `SKILL.md`.",
+          "examples": [
+            "WORKFLOW.md"
+          ]
+        }
+      },
+      "required": [
+        "workflow"
+      ],
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}

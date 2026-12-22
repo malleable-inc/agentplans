@@ -1,0 +1,1758 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentplans.co/schemas/workflow.schema.json",
+  "type": "object",
+  "title": "WORKFLOW.md",
+  "description": "A workflow: the skill `SKILL.md` stands for, with the fields a skill can't carry: the data it collects, its MCP servers and components, and the entry points that start an execution. Its frontmatter is an Agent Skill's, whose `name` matches its folder, and these. Each workflow's skill names its definition in metadata.workflow.",
+  "allOf": [
+    {
+      "$ref": "agent-skill.schema.json"
+    }
+  ],
+  "properties": {
+    "channels": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "skills": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^skills/[a-z0-9]+(-[a-z0-9]+)*/SKILL\\.md$"
+          },
+          "how_it_runs": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "model": {
+      "description": "The model the runner should use, as a provider and model id. Without one, the harness picks. An agent that runs the execution itself is asked to use it.",
+      "examples": [
+        "anthropic/claude-opus-5.5"
+      ],
+      "type": "string",
+      "minLength": 1
+    },
+    "network": {
+      "default": [],
+      "description": "The domains its sandboxed scripts may reach; none by default. A leading `*` matches any subdomain.",
+      "examples": [
+        [
+          "api.github.com",
+          "*.example.com"
+        ]
+      ],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "data": {
+      "default": {},
+      "description": "The data an execution collects, one key each. Expressions read a key by its name. Reserved names: `data`, `execution`, `answers`, `submitValue`, `result`, `handoffs`, `local`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/dataKey"
+      }
+    },
+    "mcp_servers": {
+      "default": {},
+      "description": "The MCP servers its `mcp` components call, by name. A sub-workflow uses its own and the top workflow's. A harness may provide servers under names it reserves, which a workflow calls without listing and can't reuse.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/mcpServer"
+      }
+    },
+    "components": {
+      "description": "What its stages run and offer, by name: scripts, requests, emails, MCP tools, sub-workflows and subagents, web and custom tools, sleeps and forms. A stage names them; a tool is called by its component's name. A sub-workflow's stages name its own, and a subagent offers all of its own as tools.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/component"
+      }
+    },
+    "memory": {
+      "default": {},
+      "description": "Tables that keep their rows across executions, by name. The runner reads and writes them with `read-file` and `write-file`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/memoryTable"
+      }
+    },
+    "entry_points": {
+      "default": {},
+      "description": "How an execution starts, by id. A harness should let any entry point be started by hand to try the workflow: by supplying the corresponding input. A workflow without stages, a subagent, has none: only its parent starts it.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/entryPoint"
+      }
+    }
+  },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "headerValue": {
+      "anyOf": [
+        {
+          "type": "string",
+          "description": "Text, which may hold `${{ }}` expressions over the data. Never write a secret in it: name a connection, or read a data key declared `secret: true`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "connection": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          "required": [
+            "connection"
+          ],
+          "additionalProperties": false,
+          "description": "A credential the harness supplies under this name. How the harness is given it, and where it may send it, is the harness's own configuration, not the workflow's."
+        }
+      ],
+      "title": "Header value",
+      "examples": [
+        "${{ team }}",
+        {
+          "connection": "github"
+        }
+      ]
+    },
+    "returns": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "append": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "append"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "description": "Data keys set from the result, each an expression over `result`. `{ append }` adds to a list instead. Data an action returns is the action's to set: where a harness enforces a host's calls, `collect-data` can't overwrite it.",
+      "examples": [
+        {
+          "piDigits": "${{ result.digits }}"
+        },
+        {
+          "responses": {
+            "append": "${{ {\"attendee\": result.attendeeEmail, \"dates\": result.availableDates} }}"
+          }
+        }
+      ]
+    },
+    "with": {
+      "type": "object",
+      "description": "Values bound up front, by input name: constants, or `${{ }}` expressions. The runner doesn't see them (partial application), and a host must pass each exactly as given."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the component does: the runner reads a tool's to decide when to call it."
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      },
+      "description": "What the action takes: a JSON Schema per input, by name. Inputs bound in `with` are hidden from the runner."
+    },
+    "design": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "What the design is of, in a few words.",
+          "type": "string"
+        },
+        "description": {
+          "description": "When and how to use it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "Design",
+      "description": "What the component should send, as a template for the runner to follow when it calls the tool, its `type` saying what it is a design of. The runner writes each `{{placeholder}}` itself from what it knows; nothing in a design is evaluated, so `${{amount}}` is a dollar sign and a placeholder.",
+      "examples": [
+        {
+          "type": "slack_message",
+          "name": "Meeting reminder",
+          "text": "**{{title}}** starts at {{time}}."
+        }
+      ]
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^\\s*(\\d+(?:\\.\\d+)?)\\s*(second|minute|hour|day|week)s?\\s*$",
+      "title": "Duration",
+      "description": "An amount and a unit from second to week, at most 30 days.",
+      "examples": [
+        "15 minutes",
+        "1 day"
+      ]
+    },
+    "script": {
+      "title": "script",
+      "description": "Runs a script: TypeScript whose top-level code declares each input as a `declare const` and each output as an exported variable, with their types. A harness sandboxes it: it reads only its workflow's folder and a temp folder, writes only the temp folder, gets none of the harness's environment and no connection, and reaches only the domains under `network`. A service that needs a credential is called with a `request`.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "script"
+        },
+        "path": {
+          "type": "string",
+          "description": "The script's file, in the workflow's folder. It declares its own inputs and outputs.",
+          "examples": [
+            "scripts/pi.ts"
+          ]
+        },
+        "unsandboxed": {
+          "default": false,
+          "description": "Runs it on the user's computer as them instead: their files, network and command-line tools, with their home folder but not the harness's keys. A harness should show the user which actions run this way.",
+          "type": "boolean"
+        },
+        "with": {
+          "default": {},
+          "$ref": "#/$defs/with"
+        },
+        "returns": {
+          "default": {},
+          "$ref": "#/$defs/returns"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "design": {
+          "$ref": "#/$defs/design"
+        },
+        "on_failure": {
+          "type": "string",
+          "enum": [
+            "halt",
+            "continue"
+          ]
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "delay": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "required": [
+            "attempts"
+          ],
+          "additionalProperties": false
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "dependencies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The npm packages it imports, each with its version as package.json writes it. A harness may refuse a version that isn't from the npm registry, such as a URL or a git repo.",
+          "examples": [
+            {
+              "date-fns": "^4.1.0"
+            }
+          ]
+        },
+        "system_packages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "The command-line tools it runs, by package name. Each harness has its own list of the ones it can provide, and refuses the rest.",
+          "examples": [
+            [
+              "ffmpeg"
+            ]
+          ]
+        },
+        "timeout": {
+          "type": "string",
+          "pattern": "^\\s*(\\d+(?:\\.\\d+)?)\\s*(second|minute|hour|day|week)s?\\s*$",
+          "title": "Duration",
+          "description": "How long it may run: whole minutes, at most 30.",
+          "examples": [
+            "10 minutes"
+          ],
+          "$ref": "#/$defs/duration"
+        },
+        "browser": {
+          "type": "boolean"
+        },
+        "input": {
+          "not": {}
+        },
+        "output": {
+          "not": {}
+        }
+      },
+      "required": [
+        "type",
+        "path"
+      ]
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "request"
+        },
+        "body_schema": {
+          "type": "object"
+        },
+        "response_type": {
+          "type": "object"
+        },
+        "response_schema": {
+          "type": "object"
+        },
+        "multipart": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "destination": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "string",
+              "minLength": 1
+            },
+            "origins": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^https://[^/?#@]+$"
+              }
+            }
+          },
+          "required": [
+            "input",
+            "origins"
+          ],
+          "additionalProperties": false
+        },
+        "method": {
+          "default": "POST",
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://",
+          "description": "Where to send it. A `:name` at the start of a path segment, or as the whole value of a query parameter, is filled from the input of that name. A query parameter whose input has no value is left out.",
+          "examples": [
+            "https://api.github.com/repos/:owner/:repo/issues",
+            "https://api.github.com/repos/:owner/:repo/issues?state=:state"
+          ]
+        },
+        "headers": {
+          "default": {},
+          "description": "Headers to send, by name: text, or a credential the harness supplies.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/headerValue"
+          }
+        },
+        "with": {
+          "default": {},
+          "$ref": "#/$defs/with"
+        },
+        "returns": {
+          "default": {},
+          "$ref": "#/$defs/returns"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "design": {
+          "$ref": "#/$defs/design"
+        },
+        "on_failure": {
+          "type": "string",
+          "enum": [
+            "halt",
+            "continue"
+          ]
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "delay": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "required": [
+            "attempts"
+          ],
+          "additionalProperties": false
+        },
+        "input": {
+          "default": {},
+          "$ref": "#/$defs/input"
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "title": "request",
+      "description": "Sends an HTTP request. Inputs the URL doesn't name go in a JSON body. A `GET` or `DELETE` has no body, so its URL names every input. `result` is `{ status, headers, body }`, with the body parsed when it's JSON. A response outside 2xx fails the action.",
+      "examples": [
+        {
+          "type": "request",
+          "method": "POST",
+          "url": "https://api.github.com/repos/:owner/:repo/issues",
+          "headers": {
+            "Authorization": {
+              "connection": "github"
+            }
+          },
+          "description": "Files an issue.",
+          "input": {
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            }
+          },
+          "with": {
+            "owner": "acme",
+            "repo": "app"
+          },
+          "returns": {
+            "issueUrl": "${{ result.body.html_url }}"
+          }
+        }
+      ]
+    },
+    "email": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "email"
+        },
+        "path": {
+          "type": "string",
+          "description": "The email's JSX source, in the workflow's folder.",
+          "examples": [
+            "emails/ask-manager.tsx"
+          ]
+        },
+        "to": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ],
+          "examples": [
+            "${{ managerEmail }}"
+          ]
+        },
+        "with": {
+          "default": {},
+          "$ref": "#/$defs/with"
+        },
+        "returns": {
+          "default": {},
+          "$ref": "#/$defs/returns"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "design": {
+          "$ref": "#/$defs/design"
+        },
+        "on_failure": {
+          "type": "string",
+          "enum": [
+            "halt",
+            "continue"
+          ]
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "delay": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "required": [
+            "attempts"
+          ],
+          "additionalProperties": false
+        },
+        "input": {
+          "default": {},
+          "$ref": "#/$defs/input"
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "to"
+      ],
+      "title": "email",
+      "description": "Sends an email whose subject and body come from a JSX file."
+    },
+    "mcp": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "mcp"
+        },
+        "server": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One of the workflow's `mcp_servers`, or a server the harness provides.",
+          "examples": [
+            "github"
+          ]
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The tool's name on that server.",
+          "examples": [
+            "search_issues"
+          ]
+        },
+        "with": {
+          "default": {},
+          "$ref": "#/$defs/with"
+        },
+        "returns": {
+          "default": {},
+          "$ref": "#/$defs/returns"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "design": {
+          "$ref": "#/$defs/design"
+        },
+        "on_failure": {
+          "type": "string",
+          "enum": [
+            "halt",
+            "continue"
+          ]
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "delay": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "required": [
+            "attempts"
+          ],
+          "additionalProperties": false
+        },
+        "input": {
+          "default": {},
+          "$ref": "#/$defs/input"
+        }
+      },
+      "required": [
+        "type",
+        "server",
+        "tool"
+      ],
+      "title": "mcp",
+      "description": "Calls one MCP tool with the action's input as its arguments. `result` is the tool's structured content, else its text, parsed when it's JSON. A result with neither, or an error result, fails the action.",
+      "examples": [
+        {
+          "type": "mcp",
+          "server": "tracker",
+          "tool": "create_ticket",
+          "input": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "with": {
+            "project": "ENG"
+          },
+          "returns": {
+            "ticketId": "${{ result.id }}"
+          }
+        }
+      ]
+    },
+    "toolInterface": {
+      "type": "object",
+      "properties": {
+        "inputSchema": {
+          "type": "object",
+          "description": "The tool's JSON Schema for its arguments."
+        },
+        "outputSchema": {
+          "description": "The tool's JSON Schema for its structured result, when it declares one.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "inputSchema"
+      ],
+      "additionalProperties": false,
+      "title": "Tool interface",
+      "description": "A tool's interface as its provider declares it.",
+      "examples": [
+        {
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "project": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "mcpServer": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https://",
+          "description": "The service's MCP server, over Streamable HTTP. It names the service: whatever sets the server up for the workflow (a harness calling it, or a host's connector its user already signed in to) is matched against it.",
+          "examples": [
+            "https://api.githubcopilot.com/mcp/"
+          ]
+        },
+        "tools": {
+          "description": "The provider's interface for each tool the workflow calls. With it, an `mcp` component can call only these tools, and whatever makes a call compares the tool it finds with it and refuses one that differs, ignoring descriptions, titles, examples and the order of lists such as `required` and `enum`; when the provider declares an output schema, the result must match it.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/toolInterface"
+          }
+        },
+        "description": {
+          "description": "What the service is, for whoever sets it up.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false,
+      "title": "MCP server",
+      "description": "A remote MCP server the workflow expects to be set up, which `mcp` components call by its name. It says which service, not how to reach it or whose account to use: that is up to whoever runs the workflow.",
+      "examples": [
+        {
+          "url": "https://api.githubcopilot.com/mcp/"
+        }
+      ]
+    },
+    "custom-tool": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "custom-tool"
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The harness's name for the tool.",
+          "examples": [
+            "shell"
+          ]
+        },
+        "with": {
+          "default": {},
+          "$ref": "#/$defs/with"
+        },
+        "returns": {
+          "default": {},
+          "$ref": "#/$defs/returns"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "design": {
+          "$ref": "#/$defs/design"
+        },
+        "on_failure": {
+          "type": "string",
+          "enum": [
+            "halt",
+            "continue"
+          ]
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "delay": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "required": [
+            "attempts"
+          ],
+          "additionalProperties": false
+        },
+        "input": {
+          "default": {},
+          "$ref": "#/$defs/input"
+        }
+      },
+      "required": [
+        "type",
+        "tool"
+      ],
+      "title": "custom-tool",
+      "description": "Calls a tool the format doesn't define. The harness finds it by its name, and reports the component unsupported when it has none. With no `input`, the tool's own inputs apply."
+    },
+    "web": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "web"
+        },
+        "with": {
+          "default": {},
+          "$ref": "#/$defs/with"
+        },
+        "returns": {
+          "default": {},
+          "$ref": "#/$defs/returns"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "design": {
+          "$ref": "#/$defs/design"
+        },
+        "on_failure": {
+          "type": "string",
+          "enum": [
+            "halt",
+            "continue"
+          ]
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "delay": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "required": [
+            "attempts"
+          ],
+          "additionalProperties": false
+        },
+        "input": {
+          "default": {},
+          "$ref": "#/$defs/input"
+        },
+        "tool": {
+          "type": "string",
+          "enum": [
+            "search",
+            "fetch"
+          ]
+        },
+        "cache": {
+          "default": false,
+          "anyOf": [
+            {
+              "type": "boolean",
+              "const": false
+            },
+            {
+              "$ref": "#/$defs/duration"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "tool"
+      ],
+      "title": "web",
+      "description": "Harness-provided search or fetch. Cache results for at most the given duration."
+    },
+    "agent": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "agent"
+        },
+        "skill": {
+          "type": "string",
+          "minLength": 1
+        },
+        "blocking": {
+          "default": true,
+          "type": "boolean"
+        },
+        "timeout": {
+          "$ref": "#/$defs/duration"
+        },
+        "with": {
+          "default": {},
+          "$ref": "#/$defs/with"
+        },
+        "returns": {
+          "default": {},
+          "$ref": "#/$defs/returns"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "design": {
+          "$ref": "#/$defs/design"
+        },
+        "on_failure": {
+          "type": "string",
+          "enum": [
+            "halt",
+            "continue"
+          ]
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "delay": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "required": [
+            "attempts"
+          ],
+          "additionalProperties": false
+        },
+        "input": {
+          "default": {},
+          "$ref": "#/$defs/input"
+        }
+      },
+      "required": [
+        "type",
+        "skill"
+      ],
+      "title": "agent",
+      "description": "Starts a child execution of the skill's `WORKFLOW.md`; the action's inputs and `with` values become its initial data. A child with stages is a sub-workflow: it starts at the first invoked entry point and can wait on people. A child without stages is a subagent: it runs in a context of its own with its components as tools, and finishes without waiting on anyone. By default the call waits for the child to finish; with `blocking: false` it returns at once and the child runs on its own, which is how a tool fans out. When the child finishes, `returns` runs with the child's data as `result`. As a tool, each call starts one child, so calling it once per person fans out.",
+      "examples": [
+        {
+          "type": "agent",
+          "skill": "ask-teammate",
+          "input": {
+            "teammate": {
+              "type": "string",
+              "format": "email"
+            }
+          },
+          "with": {
+            "weekOf": "${{ weekOf }}"
+          }
+        }
+      ]
+    },
+    "sleepDuration": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/duration"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "max": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "required": [
+            "max"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "How long, or `{ max }` to let the runner pick each time, up to 30 days."
+    },
+    "sleep": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "sleep"
+        },
+        "duration": {
+          "$ref": "#/$defs/sleepDuration"
+        },
+        "with": {
+          "default": {},
+          "$ref": "#/$defs/with"
+        },
+        "returns": {
+          "default": {},
+          "$ref": "#/$defs/returns"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "design": {
+          "$ref": "#/$defs/design"
+        },
+        "on_failure": {
+          "type": "string",
+          "enum": [
+            "halt",
+            "continue"
+          ]
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "delay": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "required": [
+            "attempts"
+          ],
+          "additionalProperties": false
+        },
+        "input": {
+          "default": {},
+          "$ref": "#/$defs/input"
+        }
+      },
+      "required": [
+        "type",
+        "duration"
+      ],
+      "title": "sleep",
+      "description": "A tool the runner calls to end its turn and get the stage again later to check on something slow and report as it goes. A form answered during the sleep wakes the stage early. The sleep's result tells a client runner when the stage comes back. Whether the runner resumes automatically depends on the harness and the client. Only a stage's `tools` can name it.",
+      "examples": [
+        {
+          "type": "sleep",
+          "duration": {
+            "max": "1 hour"
+          },
+          "description": "Waits before checking on the update again."
+        }
+      ]
+    },
+    "ui-design": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "ui-design"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The design's JSX source, in the workflow's folder.",
+          "examples": [
+            "ui/approve-expense.tsx"
+          ]
+        },
+        "guidance": {
+          "description": "How an agent tailors it to the execution before someone sees it: what to add, fill in or reword. Without it, it's shown exactly as written.",
+          "examples": [
+            "Above the questions, show what they planned yesterday."
+          ],
+          "type": "string",
+          "minLength": 1
+        },
+        "with": {
+          "default": {},
+          "$ref": "#/$defs/with"
+        },
+        "returns": {
+          "default": {},
+          "$ref": "#/$defs/returns"
+        },
+        "description": {
+          "$ref": "#/$defs/description"
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "design": {
+          "$ref": "#/$defs/design"
+        },
+        "on_failure": {
+          "type": "string",
+          "enum": [
+            "halt",
+            "continue"
+          ]
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "delay": {
+              "$ref": "#/$defs/duration"
+            }
+          },
+          "required": [
+            "attempts"
+          ],
+          "additionalProperties": false
+        },
+        "input": {
+          "default": {},
+          "$ref": "#/$defs/input"
+        }
+      },
+      "required": [
+        "type",
+        "path"
+      ],
+      "title": "ui-design",
+      "description": "A screen someone sees, whose source is a JSX file. The `form` of an entry point or of a stage's `waits_for` names it, or a stage's `tools` do, for the runner to open with `render-ui`; never a stage's effects. Its data comes from `with`; what its answers set goes in the `returns` of the entry point or wait that shows it, or the runner sets it when it opened the design.",
+      "examples": [
+        {
+          "type": "ui-design",
+          "path": "ui/approve-expense.tsx",
+          "with": {
+            "amount": "${{ amount }}"
+          }
+        }
+      ]
+    },
+    "component": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/script"
+            },
+            {
+              "$ref": "#/$defs/request"
+            },
+            {
+              "$ref": "#/$defs/email"
+            },
+            {
+              "$ref": "#/$defs/mcp"
+            },
+            {
+              "$ref": "#/$defs/agent"
+            },
+            {
+              "$ref": "#/$defs/web"
+            },
+            {
+              "$ref": "#/$defs/custom-tool"
+            },
+            {
+              "$ref": "#/$defs/sleep"
+            },
+            {
+              "$ref": "#/$defs/ui-design"
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^(?!(?:script|request|email|mcp|agent|web|custom-tool|sleep|ui-design)$)"
+            },
+            "with": {
+              "default": {},
+              "$ref": "#/$defs/with"
+            },
+            "returns": {
+              "default": {},
+              "$ref": "#/$defs/returns"
+            },
+            "description": {
+              "$ref": "#/$defs/description"
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "design": {
+              "$ref": "#/$defs/design"
+            },
+            "on_failure": {
+              "type": "string",
+              "enum": [
+                "halt",
+                "continue"
+              ]
+            },
+            "retry": {
+              "type": "object",
+              "properties": {
+                "attempts": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                "delay": {
+                  "$ref": "#/$defs/duration"
+                }
+              },
+              "required": [
+                "attempts"
+              ],
+              "additionalProperties": false
+            },
+            "input": {
+              "default": {},
+              "$ref": "#/$defs/input"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      ],
+      "title": "Component",
+      "description": "Something the harness does for the workflow's stages, defined once by name, its `type` saying what: a stage names it as an effect, which the harness runs at a fixed point of the stage, as a tool the runner may call, or, for a ui-design, as a form to wait for. Effects can run again after a crash, so they must be safe to repeat."
+    },
+    "dataKey": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "description": {
+              "description": "What the key holds, for the runner and for people reading the workflow.",
+              "type": "string"
+            },
+            "value": {
+              "description": "A read-only value available from the start of every execution."
+            },
+            "default": {
+              "description": "The starting value. Use `null` for a key that may otherwise stay unset."
+            },
+            "secret": {
+              "description": "Hidden from the runner.",
+              "type": "boolean"
+            },
+            "collect_by": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as_file": {
+              "type": "boolean"
+            },
+            "schema": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "schema"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "description": {
+              "description": "What the key holds, for the runner and for people reading the workflow.",
+              "type": "string"
+            },
+            "value": {
+              "description": "A read-only value available from the start of every execution."
+            },
+            "default": {
+              "description": "The starting value. Use `null` for a key that may otherwise stay unset."
+            },
+            "secret": {
+              "description": "Hidden from the runner.",
+              "type": "boolean"
+            },
+            "collect_by": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as_file": {
+              "type": "boolean"
+            },
+            "schema": {
+              "not": {}
+            }
+          }
+        }
+      ],
+      "title": "Data key",
+      "description": "A JSON Schema for the key's value (`type`, `enum`, `format`, …), flat or nested under schema. Only outer default initializes the key.",
+      "examples": [
+        {
+          "type": "number",
+          "description": "The amount in US dollars"
+        },
+        {
+          "type": "string",
+          "enum": [
+            "approve_now",
+            "manager_review"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        }
+      ]
+    },
+    "event": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "schedule"
+            },
+            "cron": {
+              "type": "string",
+              "minLength": 1
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "type",
+            "cron",
+            "timezone"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "app"
+            },
+            "messages": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "webhook"
+            },
+            "binding": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "type",
+            "binding"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^(?!(schedule|app|webhook)$)"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      ],
+      "title": "Event",
+      "description": "The harness validates event configuration and payloads, preserving unknown types."
+    },
+    "entryPoint": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "next": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "description": "When to start here. This grants no access."
+            },
+            "returns": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "append": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "append"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {}
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "form": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The `form` component whose submission starts it."
+            },
+            "event": {
+              "not": {}
+            },
+            "required_inputs": {
+              "not": {}
+            }
+          },
+          "required": [
+            "next",
+            "description",
+            "form"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "next": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "description": "When to start here. This grants no access."
+            },
+            "returns": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "append": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "append"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {}
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "event": {
+              "$ref": "#/$defs/event"
+            },
+            "form": {
+              "not": {}
+            },
+            "required_inputs": {
+              "not": {}
+            }
+          },
+          "required": [
+            "next",
+            "description",
+            "event"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "next": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "description": "When to start here. This grants no access."
+            },
+            "returns": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "append": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "append"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "value": {}
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required_inputs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "form": {
+              "not": {}
+            },
+            "event": {
+              "not": {}
+            }
+          },
+          "required": [
+            "next",
+            "description"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "title": "Entry point",
+      "description": "Start on form submission, an event, or direct invocation. Apply returns atomically before the first stage. Invoked required_inputs guide callers and may be omitted."
+    },
+    "memoryTable": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "What the table holds, and when the runner reads it or writes to it."
+        },
+        "schema": {
+          "description": "A JSON Schema for one row: every appended or updated row must match it.",
+          "type": "object"
+        },
+        "runner_access": {
+          "default": "append-only",
+          "type": "string",
+          "enum": [
+            "append-only",
+            "read-write"
+          ]
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "additionalProperties": false,
+      "title": "Memory table",
+      "description": "A table whose rows persist across the workflow's executions. Its name is its key.",
+      "examples": [
+        {
+          "description": "Pull requests already reviewed, one row each.",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "prId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "prId"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
