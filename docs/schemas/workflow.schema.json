@@ -566,7 +566,11 @@
           ]
         },
         "subject": {
-          "type": "string"
+          "type": "string",
+          "description": "Text. Beside the data, it can read the email's own inputs.",
+          "examples": [
+            "Approve an expense from ${{ inputs.submitterEmail }}"
+          ]
         },
         "with": {
           "default": {},
