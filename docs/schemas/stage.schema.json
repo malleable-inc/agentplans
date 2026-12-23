@@ -3,7 +3,7 @@
   "$id": "https://agentplans.co/schemas/stage.schema.json",
   "type": "object",
   "title": "Stage",
-  "description": "A stage, `stages/<id>.md`, which is a skill of its own within the workflow. Its frontmatter is an Agent Skill's, whose `name` is the stage's id, and the stage's contract, which the harness enforces: it names the workflow's components it runs and offers, rather than defining them. The body's `# Title` heading titles the stage, and the text below it is the runner's guidance. Paths resolve from the workflow's folder.",
+  "description": "Each stage is an Agent Skill in `stages/<id>.md`. Use the stage ID as its `name`. The engine enforces the rules in the frontmatter. Refer to components from `WORKFLOW.md` by name. Use the first level-one heading for the stage title and write instructions for the runner below it. Paths are relative to the Agent Plan’s folder.",
   "allOf": [
     {
       "$ref": "agent-skill.schema.json"
@@ -12,7 +12,7 @@
   "properties": {
     "preconditions": {
       "default": [],
-      "description": "What must hold before the stage may be entered. When the runner calls `complete-stage`, the harness checks the destination's preconditions before leaving the current stage. Not on a stage an entry point starts at.",
+      "description": "The engine checks the destination stage’s preconditions when the runner calls `complete-stage`, before leaving the current stage. Omit preconditions on any stage where an execution starts.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/precondition"
@@ -20,7 +20,7 @@
     },
     "collects": {
       "default": [],
-      "description": "Data keys that must be set before the stage can finish. The runner sets them with `collect-data`.",
+      "description": "List the data keys that must have a value before the stage can finish. The runner can set them with `collect-data`.",
       "type": "array",
       "items": {
         "type": "string"
@@ -28,7 +28,7 @@
     },
     "on_begin": {
       "default": [],
-      "description": "Effects run as the stage begins, in order. Each can read keys the effects before it returned.",
+      "description": "The engine runs these components in order when the stage begins. Each component can read the data that earlier components returned. It can read an earlier form’s link only if every route to this stage passes through the stage that opens the form. This stage’s forms open after `on_begin`.",
       "type": "array",
       "items": {
         "type": "string",
@@ -36,6 +36,7 @@
       }
     },
     "channels": {
+      "description": "List channel IDs from `WORKFLOW.md`. Omit this field for everyone with access or use `[]` for an unattended stage. Channels do not grant access.",
       "type": "array",
       "items": {
         "type": "string",
@@ -71,9 +72,11 @@
                   "minLength": 1
                 }
               }
-            ]
+            ],
+            "description": "Use `all` or list the tools the runner may discover and use on this server during this stage. An empty list allows none."
           },
           "guidance": {
+            "description": "Map tool names to instructions for the runner.",
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -103,7 +106,8 @@
           "additionalProperties": {
             "$ref": "#/$defs/wait"
           },
-          "minProperties": 1
+          "minProperties": 1,
+          "description": "Give each trigger a name. The first accepted trigger resumes the stage. For a form trigger, use its name in `handoffs.<key>.url`. The link remains readable after the wait ends, but the form stops accepting answers."
         }
       },
       "required": [
@@ -113,7 +117,7 @@
     },
     "notify": {
       "default": [],
-      "description": "Run once after arming all triggers. Only a stage with waits_for can have them. A notifier can call a subagent but cannot start a sub-workflow. A form's link is available as handoffs.<key>.url, here and on later stages.",
+      "description": "The engine runs these components once after it opens the triggers in `waits_for`. Only stages with `waits_for` can use `notify`. Use `handoffs.<key>.url` for a form that opens in this stage. For an earlier form, every route to this stage must pass through the stage that opens it. A notifier can call a subagent but cannot start a child Agent Plan.",
       "type": "array",
       "items": {
         "type": "string",
@@ -122,7 +126,7 @@
     },
     "tools": {
       "default": [],
-      "description": "Components the runner may call during its turn, by their names, beside the three every turn has (`collect-data`, `complete-stage` and `render-ui`), whose names they can't take. A `ui-design` listed here is one the runner may open with `render-ui`. A tool can read the link of a form in this stage's waits_for, or an earlier stage's, as handoffs.<key>.url, answered or not.",
+      "description": "List the components the runner can call by name. Reserve `collect-data`, `complete-stage` and `render-ui` for the built-in tools. The runner can open a listed `ui-design` with `render-ui`. A `ui-design` cannot read `handoffs`. Other tools can read `handoffs.<key>.url` for forms from this or an earlier stage, even after submission. If a route skips the form, the runner can skip the call.",
       "type": "array",
       "items": {
         "type": "string",
@@ -131,7 +135,7 @@
     },
     "on_complete": {
       "default": [],
-      "description": "Effects run as the stage finishes. They can read the link of a form in this stage's waits_for, or an earlier stage's, as handoffs.<key>.url.",
+      "description": "The engine runs these components in order when the stage finishes. Use `handoffs.<key>.url` for a form that opens in this stage. For an earlier form, every route to this stage must pass through the stage that opens it.",
       "type": "array",
       "items": {
         "type": "string",
@@ -155,9 +159,11 @@
             "type": "object",
             "properties": {
               "to": {
-                "type": "string"
+                "type": "string",
+                "description": "The stage to enter."
               },
               "when": {
+                "description": "Explain when to choose this stage. The runner uses its judgment. Put rules the engine must enforce in the destination stage’s `preconditions`.",
                 "type": "string"
               }
             },
@@ -168,7 +174,7 @@
           }
         }
       ],
-      "description": "The stage after this one, or a list for the runner to choose from with `complete-stage`. Omit it on the last stage. `when` is prose the runner judges; a rule the harness enforces goes in the next stage's preconditions.",
+      "description": "Name the next stage or give the runner a list of choices. The runner uses the guidance in `when` to choose a destination when it calls `complete-stage`. Put rules the engine must enforce in the destination’s `preconditions`. Omit `next` on the final stage.",
       "examples": [
         "pick-a-date",
         [
@@ -195,17 +201,20 @@
             "name": {
               "type": "string",
               "minLength": 1,
-              "description": "Identifies the condition."
+              "description": "An identifier for the condition."
             },
             "expression": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "Write a CEL expression over the data without the surrounding `${{ }}`."
             },
             "required": {
               "default": true,
+              "description": "Defaults to `true`. Set to `false` to let the runner acknowledge an unmet condition and proceed.",
               "type": "boolean"
             },
             "description": {
+              "description": "Explain what the condition checks.",
               "type": "string"
             }
           },
@@ -216,7 +225,7 @@
           ],
           "additionalProperties": false,
           "title": "Expression",
-          "description": "Bare CEL over the data, without `${{ }}`.",
+          "description": "The condition holds when the CEL expression evaluates to true for the execution’s data.",
           "examples": [
             {
               "kind": "expression",
@@ -235,18 +244,20 @@
             "key": {
               "type": "string",
               "minLength": 1,
-              "description": "The data key the child delivers; it identifies the condition."
+              "description": "The child must finish and deliver this key to the parent. The key identifies the condition."
             },
             "from": {
               "type": "string",
               "minLength": 1,
-              "description": "The `agent` component that started the child."
+              "description": "The `agent` component that started the child execution."
             },
             "required": {
               "default": true,
+              "description": "Defaults to `true`. Set to `false` to let the runner acknowledge an unmet condition and proceed.",
               "type": "boolean"
             },
             "description": {
+              "description": "Explain what the condition checks.",
               "type": "string"
             }
           },
@@ -257,11 +268,11 @@
           ],
           "additionalProperties": false,
           "title": "Child output",
-          "description": "Met once a child started by the `agent` component `from` has settled and delivered `key` to the parent."
+          "description": "The component named in `from` starts a child execution. The condition holds when that child finishes and delivers `key` to the parent."
         }
       ],
       "title": "Precondition",
-      "description": "A condition, required by default. If an unmet required condition has no running child that could satisfy it, the transition is blocked. Otherwise the harness waits for the current execution's children to settle, and the runner resumes in the current stage with their outcomes and calls `complete-stage` again. The runner may pass an optional condition's `name` or `key` in `acknowledgedUnmetConditions` to proceed without it."
+      "description": "Conditions are required by default. The engine blocks the transition if no running child can satisfy an unmet required condition. If a child can still satisfy a pending condition, the engine waits for all children of this execution to finish. The runner receives their outcomes in the current stage and calls `complete-stage` again. To proceed with an unmet optional condition, pass its `name` or `key` in `acknowledgedUnmetConditions`."
     },
     "wait": {
       "anyOf": [
@@ -271,7 +282,7 @@
             "form": {
               "type": "string",
               "minLength": 1,
-              "description": "The `ui-design` component to wait for an answer to."
+              "description": "A `ui-design` component. Its `with` field supplies the form’s data."
             },
             "returns": {
               "default": {},
@@ -288,7 +299,8 @@
           "properties": {
             "reply_to": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "A component in this stage’s `notify` list. The engine waits for a reply to its message."
             },
             "returns": {
               "default": {},
@@ -318,7 +330,7 @@
         }
       ],
       "title": "Trigger",
-      "description": "The first accepted trigger resumes the stage and commits its returns."
+      "description": "The first trigger the engine accepts resumes the stage. The engine applies only that trigger’s `returns`."
     }
   }
 }

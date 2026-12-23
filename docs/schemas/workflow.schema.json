@@ -3,7 +3,7 @@
   "$id": "https://agentplans.co/schemas/workflow.schema.json",
   "type": "object",
   "title": "WORKFLOW.md",
-  "description": "A workflow: the skill `SKILL.md` stands for, with the fields a skill can't carry: the data it collects, its MCP servers and components, and the entry points that start an execution. Its frontmatter is an Agent Skill's, whose `name` matches its folder, and these. Each workflow's skill names its definition in metadata.workflow.",
+  "description": "Keep the fields specific to an Agent Plan in the YAML frontmatter of `WORKFLOW.md` so that `SKILL.md` remains a valid Agent Skill. Set `name` to the folder name and point `metadata.workflow` in `SKILL.md` to this file.",
   "allOf": [
     {
       "$ref": "agent-skill.schema.json"
@@ -11,6 +11,7 @@
   ],
   "properties": {
     "channels": {
+      "description": "Give each channel an ID and describe who needs to see or act on that part of the Agent Plan. Stages refer to channels by ID. Channels do not grant access.",
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -21,7 +22,8 @@
         "properties": {
           "description": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "Who the channel is for."
           }
         },
         "required": [
@@ -44,6 +46,7 @@
             "pattern": "^skills/[a-z0-9]+(-[a-z0-9]+)*/SKILL\\.md$"
           },
           "how_it_runs": {
+            "description": "Describe when the skill runs. This field does not schedule it.",
             "type": "string",
             "minLength": 1
           }
@@ -55,7 +58,7 @@
       }
     },
     "model": {
-      "description": "The model the runner should use, as a provider and model id. Without one, the harness picks. An agent that runs the execution itself is asked to use it.",
+      "description": "The preferred model. Use a provider and model ID or an alias the harness recognizes. If you omit the field, the engine chooses a model. An agent running the execution itself receives this preference.",
       "examples": [
         "anthropic/claude-opus-5.5"
       ],
@@ -64,7 +67,7 @@
     },
     "network": {
       "default": [],
-      "description": "The domains its sandboxed scripts may reach; none by default. A leading `*` matches any subdomain.",
+      "description": "List the domains sandboxed scripts can reach. A leading `*` covers subdomains. Scripts have no network access by default.",
       "examples": [
         [
           "api.github.com",
@@ -78,7 +81,7 @@
     },
     "data": {
       "default": {},
-      "description": "The data an execution collects, one key each. Expressions read a key by its name. Reserved names: `data`, `execution`, `answers`, `submitValue`, `result`, `handoffs`, `local`.",
+      "description": "Give each value the Agent Plan collects a key. Expressions can read it as `<key>` or `data.<key>`. The format reserves `data`, `execution`, `answers`, `submitValue`, `result` and `handoffs`.",
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/dataKey"
@@ -86,7 +89,7 @@
     },
     "mcp_servers": {
       "default": {},
-      "description": "The MCP servers its `mcp` components call, by name. A sub-workflow uses its own and the top workflow's. A harness may provide servers under names it reserves, which a workflow calls without listing and can't reuse.",
+      "description": "Declare MCP servers by name for components and stage tool discovery. A child Agent Plan can use its own servers and those of the top-level Agent Plan. The harness can reserve names for servers it supplies. You can use those servers without declaring them and cannot reuse their names.",
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -98,7 +101,7 @@
     },
     "components": {
       "default": {},
-      "description": "What its stages run and offer, by name: scripts, requests, emails, MCP tools, sub-workflows and subagents, web and custom tools, sleeps and forms. A stage names them; a tool is called by its component's name. A sub-workflow's stages name its own, and a subagent offers all of its own as tools.",
+      "description": "Define each action once under a unique name. Stages refer to components by name to run them automatically or offer them as tools. The runner calls a tool by its component name. A child Agent Plan uses its own components. A subagent offers all its components as tools.",
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -110,7 +113,7 @@
     },
     "memory": {
       "default": {},
-      "description": "Tables that keep their rows across executions, by name. The runner reads and writes them with `read-file` and `write-file`.",
+      "description": "Define named tables to share rows across executions. The runner queries them with `read-file` and writes to them with `write-file`.",
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/memoryTable"
@@ -118,7 +121,7 @@
     },
     "entry_points": {
       "default": {},
-      "description": "How an execution starts, by id. A harness should let any entry point be started by hand to try the workflow: by supplying the corresponding input. A workflow without stages, a subagent, has none: only its parent starts it.",
+      "description": "Give each way to start an execution a unique ID. For testing, the harness should let you start any entry point manually by supplying the corresponding input. A subagent has no stages or entry points. Only its parent can start it.",
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/entryPoint"
@@ -131,7 +134,7 @@
       "anyOf": [
         {
           "type": "string",
-          "description": "Text, which may hold `${{ }}` expressions over the data. Never write a secret in it: name a connection, or read a data key declared `secret: true`."
+          "description": "Header text can include `${{ }}` expressions that read execution data. Never put a secret directly in the text. Reference a connection or read a data key marked `secret: true`."
         },
         {
           "type": "object",
@@ -145,7 +148,7 @@
             "connection"
           ],
           "additionalProperties": false,
-          "description": "A credential the harness supplies under this name. How the harness is given it, and where it may send it, is the harness's own configuration, not the workflow's."
+          "description": "Name the connection that supplies the credential. The harness controls how it obtains the credential and where it can send it. Configure those rules outside the Agent Plan."
         }
       ],
       "title": "Header value",
@@ -177,7 +180,7 @@
           }
         ]
       },
-      "description": "Data keys set from the result, each an expression over `result`. `{ append }` adds to a list instead. Data an action returns is the action's to set: where a harness enforces a host's calls, `collect-data` can't overwrite it.",
+      "description": "Map each data key to an expression that reads `result`. Use `{ append: … }` to add to a list. Only the action should set these keys. A harness that enforces this rule prevents the host from overwriting them with `collect-data`.",
       "examples": [
         {
           "piDigits": "${{ result.digits }}"
@@ -191,18 +194,18 @@
     },
     "with": {
       "type": "object",
-      "description": "Values bound up front, by input name, or by a field inside an object input, as in `startTime.timeZone`: constants, or `${{ }}` expressions. The runner doesn't see them (partial application), and a host must pass each exactly as given."
+      "description": "Map each argument name or nested field path, such as `startTime.timeZone`, to a fixed value or a `${{ }}` expression. The runner cannot see or change these inputs. The host must pass them exactly as supplied. If an automatic action binds individual fields of an object, bind every required field of that object."
     },
     "description": {
       "type": "string",
-      "description": "What the component does: the runner reads a tool's to decide when to call it."
+      "description": "Describe what the component does so the runner can decide when to call it."
     },
     "input": {
       "type": "object",
       "additionalProperties": {
         "type": "object"
       },
-      "description": "What the action takes: a JSON Schema per input, by name. What `with` binds is hidden from the runner."
+      "description": "Give each input a name and a JSON Schema. When the runner calls a tool, it supplies only the inputs left open by `with`. The runner cannot see the bound values. For automatic actions, supply every required input through `with`."
     },
     "design": {
       "type": "object",
@@ -212,11 +215,11 @@
           "minLength": 1
         },
         "name": {
-          "description": "What the design is of, in a few words.",
+          "description": "A short name for the template.",
           "type": "string"
         },
         "description": {
-          "description": "When and how to use it.",
+          "description": "When and how to use the template.",
           "type": "string"
         }
       },
@@ -224,7 +227,7 @@
         "type"
       ],
       "title": "Design",
-      "description": "What the component should send, as a template for the runner to follow when it calls the tool, its `type` saying what it is a design of. The runner writes each `{{placeholder}}` itself from what it knows; nothing in a design is evaluated, so `${{amount}}` is a dollar sign and a placeholder.",
+      "description": "This template tells the runner what to send when it calls the tool. The `type` field identifies the kind of message. The runner fills in each `{{placeholder}}` from what it knows. The engine does not evaluate expressions in templates, so `${{amount}}` is a dollar sign followed by a placeholder.",
       "examples": [
         {
           "type": "slack_message",
@@ -237,7 +240,7 @@
       "type": "string",
       "pattern": "^\\s*(\\d+(?:\\.\\d+)?)\\s*(second|minute|hour|day|week)s?\\s*$",
       "title": "Duration",
-      "description": "An amount and a unit from second to week, at most 30 days.",
+      "description": "Write a positive number followed by seconds, minutes, hours, days or weeks. Use the singular or plural. The maximum duration is 30 days.",
       "examples": [
         "15 minutes",
         "1 day"
@@ -252,14 +255,14 @@
         },
         "path": {
           "type": "string",
-          "description": "The script's file, in the workflow's folder. It declares the same inputs and outputs, with their TypeScript types.",
+          "description": "The TypeScript file, relative to the Agent Plan’s folder.",
           "examples": [
             "scripts/pi.ts"
           ]
         },
         "unsandboxed": {
           "default": false,
-          "description": "Runs it on the user's computer as them instead: their files, network and command-line tools, with their home folder but not the harness's keys. A harness should show the user which actions run this way.",
+          "description": "Set to `true` to run the script as the user on their own computer. It has access to the user’s files, including their home folder. It can also use their network and command-line tools. The harness keeps its keys private and should show the user which actions run this way.",
           "type": "boolean"
         },
         "with": {
@@ -277,6 +280,7 @@
           "$ref": "#/$defs/design"
         },
         "on_failure": {
+          "description": "After retries, `halt` stops the execution and `continue` reports the failure and lets the execution proceed. Tool calls default to `continue` and automatic actions to `halt`.",
           "type": "string",
           "enum": [
             "halt",
@@ -288,7 +292,8 @@
           "properties": {
             "attempts": {
               "type": "integer",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "description": "The total number of attempts, including the first. Use at least 1."
             },
             "delay": {
               "$ref": "#/$defs/duration"
@@ -315,7 +320,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "The npm packages it imports, each with its version as package.json writes it. A harness may refuse a version that isn't from the npm registry, such as a URL or a git repo.",
+          "description": "Map each npm package the script imports to a version string as in `package.json`. The harness may reject versions from outside the npm registry, such as URLs or Git repositories.",
           "examples": [
             {
               "date-fns": "^4.1.0"
@@ -328,7 +333,7 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "The command-line tools it runs, by package name. Each harness has its own list of the ones it can provide, and refuses the rest.",
+          "description": "List the command-line tools the script needs by package name. Each harness decides which packages it can provide and rejects the rest.",
           "examples": [
             [
               "ffmpeg"
@@ -339,7 +344,7 @@
           "type": "string",
           "pattern": "^\\s*(\\d+(?:\\.\\d+)?)\\s*(second|minute|hour|day|week)s?\\s*$",
           "title": "Duration",
-          "description": "How long it may run: whole minutes, at most 30.",
+          "description": "How long the script can run, in whole minutes up to 30.",
           "examples": [
             "10 minutes"
           ],
@@ -351,7 +356,7 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "What it uses that its harness defines, by name, beside `tools`. The script declares what it needs from each, and a harness refuses one it doesn't provide.",
+          "description": "List the globals the harness should provide alongside `tools`. The script declares what it needs from each global. The harness rejects names it does not support.",
           "examples": [
             [
               "browser"
@@ -360,7 +365,7 @@
         },
         "output": {
           "default": {},
-          "description": "What the script gives: a JSON Schema per output, by name. `returns` reads each as `result.<name>`.",
+          "description": "Map each output name to its JSON Schema. Refer to the output as `result.<name>` in `returns`.",
           "examples": [
             {
               "piDigits": {
@@ -376,7 +381,7 @@
         "path"
       ],
       "title": "script",
-      "description": "Runs a script: TypeScript whose top-level code declares each input as a `declare const` and each output as an exported variable, with their types, the same ones `input` and `output` list. A harness sandboxes it: it reads only its workflow's folder and a temp folder, writes only the temp folder, gets none of the harness's environment and no connection, and reaches only the domains under `network`. A service that needs a credential is called with a `request`.",
+      "description": "The engine runs the TypeScript file from top to bottom. At the top level, declare each input with `declare const` and export a variable for each output. Their types must match `input` and `output`. By default, the script runs in a sandbox. It can read files in the Agent Plan’s folder and a temporary folder. It can write only to the temporary folder and reach only the domains listed in `network`. It has no access to the harness’s environment variables or connections. Use a `request` component to call a service that requires credentials.",
       "examples": [
         {
           "type": "script",
@@ -412,16 +417,19 @@
           "const": "request"
         },
         "body_schema": {
+          "description": "The fields in the request body must match this schema.",
           "type": "object"
         },
         "response_type": {
+          "description": "A hint about the expected response. Use `response_schema` to require a match.",
           "type": "object"
         },
         "response_schema": {
+          "description": "The engine checks the response body against this schema before applying `returns`.",
           "type": "object"
         },
         "body_type": {
-          "description": "How the body is sent: as JSON, the default, or as a multipart form.",
+          "description": "Use `json` (the default) or `multipart` to send a form with one part per body input.",
           "type": "string",
           "enum": [
             "json",
@@ -429,7 +437,7 @@
           ]
         },
         "files": {
-          "description": "The inputs a multipart body sends as files. Each holds a file handle, or a list of them.",
+          "description": "List the inputs to send as files in a multipart form. Each input holds a file handle or a list of handles.",
           "examples": [
             [
               "photo"
@@ -447,7 +455,8 @@
           "properties": {
             "input": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "The name of the input that selects the server. The path and query come from `url`. The engine excludes this input from the body and query."
             },
             "origins": {
               "minItems": 1,
@@ -455,7 +464,8 @@
               "items": {
                 "type": "string",
                 "pattern": "^https://[^/?#@]+$"
-              }
+              },
+              "description": "List the permitted HTTPS server addresses, including any port but no path or query. The input must match one exactly."
             }
           },
           "required": [
@@ -478,7 +488,7 @@
         "url": {
           "type": "string",
           "pattern": "^https?://",
-          "description": "Where to send it. A `:name` at the start of a path segment, or as the whole value of a query parameter, is filled from the input of that name. A query parameter whose input has no value is left out.",
+          "description": "An HTTP or HTTPS URL. Prefix an input name with a colon, as in `:name`, at the start of a path segment or as a query parameter’s entire value. The engine URL-encodes each substitution. Path placeholders require values. The engine omits query parameters with missing or null values and repeats a parameter for each item in a list.",
           "examples": [
             "https://api.github.com/repos/:owner/:repo/issues",
             "https://api.github.com/repos/:owner/:repo/issues?state=:state"
@@ -486,7 +496,7 @@
         },
         "headers": {
           "default": {},
-          "description": "Headers to send, by name: text, or a credential the harness supplies.",
+          "description": "Map each header name to text or a reference to a connection that supplies a credential.",
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/headerValue"
@@ -507,6 +517,7 @@
           "$ref": "#/$defs/design"
         },
         "on_failure": {
+          "description": "After retries, `halt` stops the execution and `continue` reports the failure and lets the execution proceed. Tool calls default to `continue` and automatic actions to `halt`.",
           "type": "string",
           "enum": [
             "halt",
@@ -518,7 +529,8 @@
           "properties": {
             "attempts": {
               "type": "integer",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "description": "The total number of attempts, including the first. Use at least 1."
             },
             "delay": {
               "$ref": "#/$defs/duration"
@@ -539,7 +551,7 @@
         "url"
       ],
       "title": "request",
-      "description": "Sends an HTTP request. Inputs the URL doesn't name go in the body, as JSON by default. A `GET` or `DELETE` has no body, so its URL names every input. `result` is `{ status, headers, body }`, with the body parsed when it's JSON. A response outside 2xx fails the action.",
+      "description": "The engine uses inputs to build the request URL, including any server selected by `destination`. It sends the remaining inputs in the body as JSON by default. `GET` and `DELETE` have no body, so the URL must account for every input. The engine parses JSON responses and returns `{ status, headers, body }` as `result`. A status outside the 2xx range fails the action.",
       "examples": [
         {
           "type": "request",
@@ -578,7 +590,7 @@
         },
         "path": {
           "type": "string",
-          "description": "The email's JSX source, in the workflow's folder.",
+          "description": "The JSX file that supplies the email body, relative to the Agent Plan’s folder.",
           "examples": [
             "emails/ask-manager.tsx"
           ]
@@ -598,19 +610,20 @@
               }
             }
           ],
+          "description": "One email address or expression, or a nonempty list of recipients.",
           "examples": [
             "${{ managerEmail }}"
           ]
         },
         "subject": {
           "type": "string",
-          "description": "Text. Beside the data, it can read the email's own inputs.",
+          "description": "The subject line. Expressions can read data keys and the email’s own inputs through `inputs.<name>`.",
           "examples": [
             "Approve an expense from ${{ inputs.submitterEmail }}"
           ]
         },
         "attachments": {
-          "description": "The files sent with it, as file handles or `https:` URLs. Unset, a runner that calls the email can add its own.",
+          "description": "File handles or `https:` URLs to send with the email. Omit this field to let the runner add attachments when it calls the component.",
           "examples": [
             "${{ report }}"
           ],
@@ -643,6 +656,7 @@
           "$ref": "#/$defs/design"
         },
         "on_failure": {
+          "description": "After retries, `halt` stops the execution and `continue` reports the failure and lets the execution proceed. Tool calls default to `continue` and automatic actions to `halt`.",
           "type": "string",
           "enum": [
             "halt",
@@ -654,7 +668,8 @@
           "properties": {
             "attempts": {
               "type": "integer",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "description": "The total number of attempts, including the first. Use at least 1."
             },
             "delay": {
               "$ref": "#/$defs/duration"
@@ -689,7 +704,7 @@
         "server": {
           "type": "string",
           "minLength": 1,
-          "description": "One of the workflow's `mcp_servers`, or a server the harness provides.",
+          "description": "A server declared under `mcp_servers` or supplied by the engine. A child Agent Plan can use a server declared in the top-level Agent Plan.",
           "examples": [
             "github"
           ]
@@ -697,7 +712,7 @@
         "tool": {
           "type": "string",
           "minLength": 1,
-          "description": "The tool's name on that server.",
+          "description": "The tool’s name on that server.",
           "examples": [
             "search_issues"
           ]
@@ -717,6 +732,7 @@
           "$ref": "#/$defs/design"
         },
         "on_failure": {
+          "description": "After retries, `halt` stops the execution and `continue` reports the failure and lets the execution proceed. Tool calls default to `continue` and automatic actions to `halt`.",
           "type": "string",
           "enum": [
             "halt",
@@ -728,7 +744,8 @@
           "properties": {
             "attempts": {
               "type": "integer",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "description": "The total number of attempts, including the first. Use at least 1."
             },
             "delay": {
               "$ref": "#/$defs/duration"
@@ -750,7 +767,7 @@
         "tool"
       ],
       "title": "mcp",
-      "description": "Calls one MCP tool with the action's input as its arguments. `result` is the tool's structured content, else its text, parsed when it's JSON. A result with neither, or an error result, fails the action.",
+      "description": "The engine calls one MCP tool with the component’s inputs as arguments. It uses the tool’s structured content as `result`. If the tool returns only text, the engine parses it as JSON when possible and otherwise uses the text as is. The action fails if the tool reports an error or returns neither text nor structured content.",
       "examples": [
         {
           "type": "mcp",
@@ -775,10 +792,10 @@
       "properties": {
         "inputSchema": {
           "type": "object",
-          "description": "The tool's JSON Schema for its arguments."
+          "description": "The input schema published by the server for this tool."
         },
         "outputSchema": {
-          "description": "The tool's JSON Schema for its structured result, when it declares one.",
+          "description": "The server’s output schema, if available. The result must match it.",
           "type": "object"
         }
       },
@@ -787,7 +804,7 @@
       ],
       "additionalProperties": false,
       "title": "Tool interface",
-      "description": "A tool's interface as its provider declares it.",
+      "description": "The interface the server publishes for this tool.",
       "examples": [
         {
           "inputSchema": {
@@ -815,20 +832,20 @@
         "url": {
           "type": "string",
           "pattern": "^https://",
-          "description": "The service's MCP server, over Streamable HTTP. It names the service: whatever sets the server up for the workflow (a harness calling it, or a host's connector its user already signed in to) is matched against it.",
+          "description": "The server’s Streamable HTTP endpoint identifies the service. The harness or host matches this URL to the server it calls or to a connector the user has already signed in to.",
           "examples": [
             "https://api.githubcopilot.com/mcp/"
           ]
         },
         "tools": {
-          "description": "The provider's interface for each tool the workflow calls. With it, an `mcp` component can call only these tools, and whatever makes a call compares the tool it finds with it and refuses one that differs, ignoring descriptions, titles, examples and the order of lists such as `required` and `enum`; when the provider declares an output schema, the result must match it.",
+          "description": "Map tool names to the interfaces the server publishes. An `mcp` component can call only listed tools. The caller rejects an interface that has changed, ignoring descriptions, titles, examples and the order of lists such as `required` and `enum`. If the server declares an output schema, the result must match it.",
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/toolInterface"
           }
         },
         "description": {
-          "description": "What the service is, for whoever sets it up.",
+          "description": "What the service does, for the person connecting it.",
           "type": "string"
         }
       },
@@ -837,7 +854,7 @@
       ],
       "additionalProperties": false,
       "title": "MCP server",
-      "description": "A remote MCP server the workflow expects to be set up, which `mcp` components call by its name. It says which service, not how to reach it or whose account to use: that is up to whoever runs the workflow.",
+      "description": "Declare a remote MCP server so `mcp` components can refer to it by name. The Agent Plan identifies the service. The engine or the agent’s harness determines how to connect and which account to use.",
       "examples": [
         {
           "url": "https://api.githubcopilot.com/mcp/"
@@ -854,7 +871,7 @@
         "tool": {
           "type": "string",
           "minLength": 1,
-          "description": "The harness's name for the tool.",
+          "description": "The name of a tool the engine provides. The engine defines its inputs and result and reports unknown tools as unsupported.",
           "examples": [
             "shell"
           ]
@@ -874,6 +891,7 @@
           "$ref": "#/$defs/design"
         },
         "on_failure": {
+          "description": "After retries, `halt` stops the execution and `continue` reports the failure and lets the execution proceed. Tool calls default to `continue` and automatic actions to `halt`.",
           "type": "string",
           "enum": [
             "halt",
@@ -885,7 +903,8 @@
           "properties": {
             "attempts": {
               "type": "integer",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "description": "The total number of attempts, including the first. Use at least 1."
             },
             "delay": {
               "$ref": "#/$defs/duration"
@@ -906,7 +925,7 @@
         "tool"
       ],
       "title": "custom-tool",
-      "description": "Calls a tool the format doesn't define. The harness finds it by its name, and reports the component unsupported when it has none. With no `input`, the tool's own inputs apply."
+      "description": "Call a tool specific to the engine. If you omit `input`, the engine uses the tool’s own input definitions."
     },
     "web": {
       "type": "object",
@@ -930,6 +949,7 @@
           "$ref": "#/$defs/design"
         },
         "on_failure": {
+          "description": "After retries, `halt` stops the execution and `continue` reports the failure and lets the execution proceed. Tool calls default to `continue` and automatic actions to `halt`.",
           "type": "string",
           "enum": [
             "halt",
@@ -941,7 +961,8 @@
           "properties": {
             "attempts": {
               "type": "integer",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "description": "The total number of attempts, including the first. Use at least 1."
             },
             "delay": {
               "$ref": "#/$defs/duration"
@@ -961,10 +982,12 @@
           "enum": [
             "search",
             "fetch"
-          ]
+          ],
+          "description": "`search` takes a `query` and returns a `results` list with a title, URL and snippet for each match. `fetch` takes a `url` and returns the final `url` and page `text`."
         },
         "cache": {
           "default": false,
+          "description": "How long the engine can reuse a successful result for the same inputs and access. Defaults to `false`.",
           "anyOf": [
             {
               "type": "boolean",
@@ -981,7 +1004,7 @@
         "tool"
       ],
       "title": "web",
-      "description": "Harness-provided search or fetch. Cache results for at most the given duration."
+      "description": "Use the engine’s web tools to search for pages or fetch a page by URL. The engine can reuse results for up to the duration in `cache`."
     },
     "agent": {
       "type": "object",
@@ -992,13 +1015,16 @@
         },
         "skill": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "The skill to start. Its `metadata.workflow` must point to `WORKFLOW.md`."
         },
         "blocking": {
           "default": true,
+          "description": "The parent waits for the child by default. Set to `false` to continue immediately.",
           "type": "boolean"
         },
         "timeout": {
+          "description": "How long to wait before requesting cancellation. The engine saves any available results once and ignores late results.",
           "$ref": "#/$defs/duration"
         },
         "with": {
@@ -1016,6 +1042,7 @@
           "$ref": "#/$defs/design"
         },
         "on_failure": {
+          "description": "After retries, `halt` stops the execution and `continue` reports the failure and lets the execution proceed. Tool calls default to `continue` and automatic actions to `halt`.",
           "type": "string",
           "enum": [
             "halt",
@@ -1027,7 +1054,8 @@
           "properties": {
             "attempts": {
               "type": "integer",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "description": "The total number of attempts, including the first. Use at least 1."
             },
             "delay": {
               "$ref": "#/$defs/duration"
@@ -1048,7 +1076,7 @@
         "skill"
       ],
       "title": "agent",
-      "description": "Starts a child execution of the skill's `WORKFLOW.md`; the action's inputs and `with` values become its initial data. A child with stages is a sub-workflow: it starts at the first invoked entry point and can wait on people. A child without stages is a subagent: it runs in a context of its own with its components as tools, and finishes without waiting on anyone. By default the call waits for the child to finish; with `blocking: false` it returns at once and the child runs on its own, which is how a tool fans out. When the child finishes, `returns` runs with the child's data as `result`. As a tool, each call starts one child, so calling it once per person fans out.",
+      "description": "Each call starts one child execution of the skill’s `WORKFLOW.md`. The component’s inputs and `with` values supply the child’s initial data. A child Agent Plan with stages starts at the first entry point a caller can invoke and can wait for people to respond. A skill without stages runs as a subagent in its own context. It uses its components as tools and finishes without waiting for anyone. By default the parent waits for the child to finish. Set `blocking: false` to let the parent continue immediately. The runner can then start child executions in parallel by calling the tool once per person. When a child finishes, `returns` can read its data through `result`.",
       "examples": [
         {
           "type": "agent",
@@ -1083,7 +1111,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "How long, or `{ max }` to let the runner pick each time, up to 30 days."
+      "description": "Specify a fixed duration or set `{ max: … }` to let the runner choose a duration on each call. The limit is 30 days."
     },
     "sleep": {
       "type": "object",
@@ -1110,6 +1138,7 @@
           "$ref": "#/$defs/design"
         },
         "on_failure": {
+          "description": "After retries, `halt` stops the execution and `continue` reports the failure and lets the execution proceed. Tool calls default to `continue` and automatic actions to `halt`.",
           "type": "string",
           "enum": [
             "halt",
@@ -1121,7 +1150,8 @@
           "properties": {
             "attempts": {
               "type": "integer",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "description": "The total number of attempts, including the first. Use at least 1."
             },
             "delay": {
               "$ref": "#/$defs/duration"
@@ -1142,7 +1172,7 @@
         "duration"
       ],
       "title": "sleep",
-      "description": "A tool the runner calls to end its turn and get the stage again later to check on something slow and report as it goes. A form answered during the sleep wakes the stage early. The sleep's result tells a client runner when the stage comes back. Whether the runner resumes automatically depends on the harness and the client. Only a stage's `tools` can name it.",
+      "description": "List this component only in a stage’s `tools`. The runner can pause between checks on a slow operation and report progress as it goes. Each call ends the runner’s turn and tells the client when the same stage will resume. A form response wakes the stage early. The harness and client determine whether the runner resumes automatically.",
       "examples": [
         {
           "type": "sleep",
@@ -1163,13 +1193,13 @@
         "path": {
           "type": "string",
           "minLength": 1,
-          "description": "The design's JSX source, in the workflow's folder.",
+          "description": "The JSX file that defines the form. Include at least one submit button.",
           "examples": [
             "ui/approve-expense.tsx"
           ]
         },
         "guidance": {
-          "description": "How an agent tailors it to the execution before someone sees it: what to add, fill in or reword. Without it, it's shown exactly as written.",
+          "description": "Tell the agent what to add, fill in or reword before showing the form in a stage. Omit `with` when you supply guidance. Without guidance, the form appears as written. Entry points always show the original form.",
           "examples": [
             "Above the questions, show what they planned yesterday."
           ],
@@ -1191,6 +1221,7 @@
           "$ref": "#/$defs/design"
         },
         "on_failure": {
+          "description": "After retries, `halt` stops the execution and `continue` reports the failure and lets the execution proceed. Tool calls default to `continue` and automatic actions to `halt`.",
           "type": "string",
           "enum": [
             "halt",
@@ -1202,7 +1233,8 @@
           "properties": {
             "attempts": {
               "type": "integer",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "description": "The total number of attempts, including the first. Use at least 1."
             },
             "delay": {
               "$ref": "#/$defs/duration"
@@ -1223,7 +1255,7 @@
         "path"
       ],
       "title": "ui-design",
-      "description": "A screen someone sees, whose source is a JSX file. The `form` of an entry point or of a stage's `waits_for` names it, or a stage's `tools` do, for the runner to open with `render-ui`; never a stage's effects. Its data comes from `with`; what its answers set goes in the `returns` of the entry point or wait that shows it, or the runner sets it when it opened the design.",
+      "description": "Define a form in a JSX file relative to the Agent Plan’s folder. Reference it in an entry point’s `form` or a stage’s `waits_for`. Use `returns` on that entry point or trigger to save answers. You can also list the form in a stage’s `tools` so the runner can open it with `render-ui` and save the answers itself. Use `with` to supply data to the form. Form bindings cannot read `handoffs`. A stage cannot run a form as an automatic action.",
       "examples": [
         {
           "type": "ui-design",
@@ -1290,6 +1322,7 @@
               "$ref": "#/$defs/design"
             },
             "on_failure": {
+              "description": "After retries, `halt` stops the execution and `continue` reports the failure and lets the execution proceed. Tool calls default to `continue` and automatic actions to `halt`.",
               "type": "string",
               "enum": [
                 "halt",
@@ -1301,7 +1334,8 @@
               "properties": {
                 "attempts": {
                   "type": "integer",
-                  "exclusiveMinimum": 0
+                  "exclusiveMinimum": 0,
+                  "description": "The total number of attempts, including the first. Use at least 1."
                 },
                 "delay": {
                   "$ref": "#/$defs/duration"
@@ -1323,7 +1357,7 @@
         }
       ],
       "title": "Component",
-      "description": "Something the harness does for the workflow's stages, defined once by name, its `type` saying what: a stage names it as an effect, which the harness runs at a fixed point of the stage, as a tool the runner may call, or, for a ui-design, as a form to wait for. Effects can run again after a crash, so they must be safe to repeat."
+      "description": "Define a named component once and set `type` to choose the action it performs. Stages can run components automatically at fixed points or offer them as tools the runner can call. A stage can also wait for someone to submit a `ui-design` form. Automatic actions must be safe to repeat because the engine may retry them after a crash."
     },
     "dataKey": {
       "anyOf": [
@@ -1331,26 +1365,28 @@
           "type": "object",
           "properties": {
             "description": {
-              "description": "What the key holds, for the runner and for people reading the workflow.",
+              "description": "Describe what the key holds for the runner and anyone reading the Agent Plan.",
               "type": "string"
             },
             "default": {
-              "description": "Starting value when neither configuration nor execution input supplies one."
+              "description": "The initial value when neither configuration nor execution input supplies one. Use `default: null` if the key may stay unset."
             },
             "constant": {
-              "description": "Read-only. Supply the value in configuration.yml.",
+              "description": "Set to `true` for a read-only key and supply its value under `values` in the root `configuration.yml`. Omit this field for a mutable key. The value `false` is invalid.",
               "type": "boolean",
               "const": true
             },
             "secret": {
-              "description": "Hidden from the runner.",
+              "description": "Set to `true` to hide the value from the runner. Keep secret values in configuration, outside the Agent Plan.",
               "type": "boolean"
             },
             "collect_by": {
+              "description": "The component responsible for gathering the value.",
               "type": "string",
               "minLength": 1
             },
             "as_file": {
+              "description": "Set to `true` to download the file at the incoming URL and store a file handle. The write fails if the download fails.",
               "type": "boolean"
             },
             "schema": {
@@ -1366,26 +1402,28 @@
           "type": "object",
           "properties": {
             "description": {
-              "description": "What the key holds, for the runner and for people reading the workflow.",
+              "description": "Describe what the key holds for the runner and anyone reading the Agent Plan.",
               "type": "string"
             },
             "default": {
-              "description": "Starting value when neither configuration nor execution input supplies one."
+              "description": "The initial value when neither configuration nor execution input supplies one. Use `default: null` if the key may stay unset."
             },
             "constant": {
-              "description": "Read-only. Supply the value in configuration.yml.",
+              "description": "Set to `true` for a read-only key and supply its value under `values` in the root `configuration.yml`. Omit this field for a mutable key. The value `false` is invalid.",
               "type": "boolean",
               "const": true
             },
             "secret": {
-              "description": "Hidden from the runner.",
+              "description": "Set to `true` to hide the value from the runner. Keep secret values in configuration, outside the Agent Plan.",
               "type": "boolean"
             },
             "collect_by": {
+              "description": "The component responsible for gathering the value.",
               "type": "string",
               "minLength": 1
             },
             "as_file": {
+              "description": "Set to `true` to download the file at the incoming URL and store a file handle. The write fails if the download fails.",
               "type": "boolean"
             },
             "schema": {
@@ -1398,7 +1436,7 @@
         }
       ],
       "title": "Data key",
-      "description": "A JSON Schema for the key's value (`type`, `enum`, `format`, …), flat or nested under schema. Use configuration.yml to supply initial values.",
+      "description": "Put all JSON Schema keywords for this value under `schema` or write them all alongside the other fields. You cannot mix the two approaches. A `default` inside `schema` is only an annotation. Use `configuration.yml` to supply initial values.",
       "examples": [
         {
           "type": "number",
@@ -1431,11 +1469,13 @@
             },
             "cron": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "A cron expression that specifies when to start executions."
             },
             "timezone": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "The IANA time zone for the schedule."
             }
           },
           "required": [
@@ -1452,6 +1492,7 @@
               "const": "app"
             },
             "messages": {
+              "description": "For `app`, describe which messages in apps like Slack and Teams should start an execution. Omit this field if no additional criteria apply.",
               "type": "string",
               "minLength": 1
             }
@@ -1469,7 +1510,8 @@
             },
             "binding": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "The name of the webhook endpoint in the engine. The engine verifies each delivery."
             }
           },
           "required": [
@@ -1492,7 +1534,7 @@
         }
       ],
       "title": "Event",
-      "description": "The harness validates event configuration and payloads, preserving unknown types."
+      "description": "The event that starts an execution. Its `type` determines which fields to include. The engine validates the configuration and payload and preserves unknown event types."
     },
     "entryPoint": {
       "anyOf": [
@@ -1501,14 +1543,16 @@
           "properties": {
             "next": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "The first stage to run. It cannot have preconditions."
             },
             "description": {
               "type": "string",
               "minLength": 1,
-              "description": "When to start here. This grants no access."
+              "description": "When to use this entry point. The description grants no access."
             },
             "returns": {
+              "description": "Map each data key to an expression, a literal in `{ value: … }` or a list addition in `{ append: … }`. Only event entry points can read `execution.event`.",
               "type": "object",
               "propertyNames": {
                 "type": "string",
@@ -1551,7 +1595,7 @@
             "form": {
               "type": "string",
               "minLength": 1,
-              "description": "The `form` component whose submission starts it."
+              "description": "Submitting this `ui-design` form starts the execution. A form can receive data through its component’s `with` field. Omit that field on the component because the execution has no data yet."
             },
             "event": {
               "not": {}
@@ -1572,14 +1616,16 @@
           "properties": {
             "next": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "The first stage to run. It cannot have preconditions."
             },
             "description": {
               "type": "string",
               "minLength": 1,
-              "description": "When to start here. This grants no access."
+              "description": "When to use this entry point. The description grants no access."
             },
             "returns": {
+              "description": "Map each data key to an expression, a literal in `{ value: … }` or a list addition in `{ append: … }`. Only event entry points can read `execution.event`.",
               "type": "object",
               "propertyNames": {
                 "type": "string",
@@ -1641,14 +1687,16 @@
           "properties": {
             "next": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "The first stage to run. It cannot have preconditions."
             },
             "description": {
               "type": "string",
               "minLength": 1,
-              "description": "When to start here. This grants no access."
+              "description": "When to use this entry point. The description grants no access."
             },
             "returns": {
+              "description": "Map each data key to an expression, a literal in `{ value: … }` or a list addition in `{ append: … }`. Only event entry points can read `execution.event`.",
               "type": "object",
               "propertyNames": {
                 "type": "string",
@@ -1689,6 +1737,7 @@
               }
             },
             "required_inputs": {
+              "description": "Use this field only for direct calls. It tells the caller which values to supply. Each key must appear in `data` and cannot be a constant. The caller can supply partial data.",
               "type": "array",
               "items": {
                 "type": "string",
@@ -1710,17 +1759,17 @@
         }
       ],
       "title": "Entry point",
-      "description": "Start on form submission, an event, or direct invocation. Apply returns atomically before the first stage. Invoked required_inputs guide callers and may be omitted."
+      "description": "Choose either `form` or `event`. Omit both for a direct call. All entry points can use `returns` to save input before the first stage. If any mapping fails, the engine rejects the entire assignment."
     },
     "memoryTable": {
       "type": "object",
       "properties": {
         "description": {
           "type": "string",
-          "description": "What the table holds, and when the runner reads it or writes to it."
+          "description": "Explain what the table holds and when to read or write it. The runner sees this at every stage."
         },
         "schema": {
-          "description": "A JSON Schema for one row: every appended or updated row must match it.",
+          "description": "Every row must match this schema. A child Agent Plan that declares the same table must use the same schema and access rules.",
           "type": "object"
         },
         "runner_access": {
@@ -1737,7 +1786,7 @@
       ],
       "additionalProperties": false,
       "title": "Memory table",
-      "description": "A table whose rows persist across the workflow's executions. Its name is its key.",
+      "description": "The table name identifies a set of rows that persists across executions of the Agent Plan.",
       "examples": [
         {
           "description": "Pull requests already reviewed, one row each.",

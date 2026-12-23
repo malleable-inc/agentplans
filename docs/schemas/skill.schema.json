@@ -3,7 +3,7 @@
   "$id": "https://agentplans.co/schemas/skill.schema.json",
   "type": "object",
   "title": "SKILL.md",
-  "description": "Every `SKILL.md` in a workflow: the top one, which describes the process, and each skill it bundles at `skills/<name>/SKILL.md`. Its frontmatter is an Agent Skill's (`agent-skill.schema.json`), with no fields of its own, so any skill host loads it, the standard's validator passes it, and hosts that refuse other fields accept its upload. `metadata.workflow` marks the skill as a workflow and names its `WORKFLOW.md`, which holds the fields a skill can't. The body below the frontmatter is prose: at the top, the process, with links to the stage files, which the runner reads on every stage and a harness that only knows skills follows on its own; in a bundled skill, its instructions.",
+  "description": "Use this schema for the root `SKILL.md` and for bundled skills at `skills/<name>/SKILL.md`. Both use standard Agent Skill frontmatter so agents that reject extra fields can load them. In the root file, set `metadata.workflow` to `WORKFLOW.md`. Describe the process in the body and link to the stage files. The runner reads the body at each stage. Agents that only support skills can follow the prose directly. In a bundled skill, write the instructions in the body.",
   "examples": [
     {
       "name": "expense-approval",
@@ -27,7 +27,7 @@
       "type": "object",
       "properties": {
         "workflow": {
-          "description": "The `WORKFLOW.md` beside this `SKILL.md`, which makes the skill a workflow. A workflow's top `SKILL.md` must have it. In a bundled skill it makes a sub-workflow when that `WORKFLOW.md` has stages, and a subagent when it has none.",
+          "description": "Set this to `WORKFLOW.md`, the file beside `SKILL.md`. The root skill requires this field. A bundled skill can omit it. A bundled skill with a `WORKFLOW.md` reference runs as a child Agent Plan if it has stages or as a subagent if it has none.",
           "examples": [
             "WORKFLOW.md"
           ],

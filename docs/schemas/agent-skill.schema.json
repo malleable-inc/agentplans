@@ -8,7 +8,7 @@
       "minLength": 1,
       "maxLength": 64,
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-      "description": "Lowercase letters, digits and single hyphens, at most 64 characters, not starting or ending with a hyphen. It matches the name of the skill's folder.",
+      "description": "Match the folder name. Use up to 64 lowercase letters and digits, with single hyphens between words.",
       "examples": [
         "expense-approval"
       ]
@@ -17,27 +17,27 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 1024,
-      "description": "What the skill does and when to use it, at most 1024 characters."
+      "description": "Explain what the skill does and when to use it in up to 1,024 characters."
     },
     "license": {
-      "description": "The license the skill is under: a license's name, or the name of a license file in the skill.",
+      "description": "The license name or the name of the license file in this folder.",
       "type": "string"
     },
     "compatibility": {
-      "description": "What the skill needs from its environment, such as a product, system packages or network access, at most 500 characters.",
+      "description": "Describe what the skill needs from its environment in up to 500 characters. Include any required software or network access.",
       "type": "string",
       "minLength": 1,
       "maxLength": 500
     },
     "metadata": {
-      "description": "Any other properties, as a map from string keys to string values.",
+      "description": "Map additional metadata keys to string values.",
       "type": "object",
       "additionalProperties": {
         "type": "string"
       }
     },
     "allowed-tools": {
-      "description": "Tools the skill may use without asking, separated by spaces. Experimental in the standard.",
+      "description": "Separate tool names with spaces. This experimental Agent Skills field lists tools the agent may use without asking.",
       "examples": [
         "Bash(git:*) Read"
       ],
@@ -49,5 +49,5 @@
     "description"
   ],
   "title": "Agent Skill",
-  "description": "The frontmatter of a standard Agent Skill's `SKILL.md`, as the Agent Skills specification (https://agentskills.io/specification) defines it. The Agent Skills project publishes no JSON Schema of its own, so this is that specification written as one, with nothing added. It lists the standard's fields and leaves the object open, so each of the format's files can extend it (`allOf`) and close itself with `unevaluatedProperties: false`: `skill.schema.json` adds nothing, while `workflow.schema.json` and `stage.schema.json` add fields of their own."
+  "description": "This schema covers the standard frontmatter at https://agentskills.io/specification. The Agent Skills project does not publish its own JSON Schema. The base schema allows additional fields. Each file schema extends it with `allOf` and restricts the result with `unevaluatedProperties: false`. Only `WORKFLOW.md` and stage files add top-level fields."
 }
