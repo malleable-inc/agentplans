@@ -609,6 +609,25 @@
             "Approve an expense from ${{ inputs.submitterEmail }}"
           ]
         },
+        "attachments": {
+          "description": "The files sent with it, as file handles or `https:` URLs. Unset, a runner that calls the email can add its own.",
+          "examples": [
+            "${{ report }}"
+          ],
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        },
         "with": {
           "default": {},
           "$ref": "#/$defs/with"
