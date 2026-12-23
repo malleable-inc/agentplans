@@ -274,13 +274,6 @@
         "description": {
           "$ref": "#/$defs/description"
         },
-        "channels": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
         "design": {
           "$ref": "#/$defs/design"
         },
@@ -473,13 +466,6 @@
         "description": {
           "$ref": "#/$defs/description"
         },
-        "channels": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
         "design": {
           "$ref": "#/$defs/design"
         },
@@ -593,13 +579,6 @@
         "description": {
           "$ref": "#/$defs/description"
         },
-        "channels": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
         "design": {
           "$ref": "#/$defs/design"
         },
@@ -673,13 +652,6 @@
         },
         "description": {
           "$ref": "#/$defs/description"
-        },
-        "channels": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
         },
         "design": {
           "$ref": "#/$defs/design"
@@ -838,13 +810,6 @@
         "description": {
           "$ref": "#/$defs/description"
         },
-        "channels": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
         "design": {
           "$ref": "#/$defs/design"
         },
@@ -900,13 +865,6 @@
         },
         "description": {
           "$ref": "#/$defs/description"
-        },
-        "channels": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
         },
         "design": {
           "$ref": "#/$defs/design"
@@ -993,13 +951,6 @@
         },
         "description": {
           "$ref": "#/$defs/description"
-        },
-        "channels": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
         },
         "design": {
           "$ref": "#/$defs/design"
@@ -1095,13 +1046,6 @@
         "description": {
           "$ref": "#/$defs/description"
         },
-        "channels": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
         "design": {
           "$ref": "#/$defs/design"
         },
@@ -1182,13 +1126,6 @@
         },
         "description": {
           "$ref": "#/$defs/description"
-        },
-        "channels": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
         },
         "design": {
           "$ref": "#/$defs/design"
@@ -1288,13 +1225,6 @@
             },
             "description": {
               "$ref": "#/$defs/description"
-            },
-            "channels": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
             },
             "design": {
               "$ref": "#/$defs/design"
