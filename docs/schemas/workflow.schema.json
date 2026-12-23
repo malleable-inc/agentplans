@@ -410,36 +410,26 @@
         "response_schema": {
           "type": "object"
         },
-        "multipart": {
-          "type": "object",
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "text": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "text"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "file": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "file"
-                ],
-                "additionalProperties": false
-              }
+        "body_type": {
+          "description": "How the body is sent: as JSON, the default, or as a multipart form.",
+          "type": "string",
+          "enum": [
+            "json",
+            "multipart"
+          ]
+        },
+        "files": {
+          "description": "The inputs a multipart body sends as files. Each holds a file handle, or a list of them.",
+          "examples": [
+            [
+              "photo"
             ]
+          ],
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "destination": {
@@ -539,7 +529,7 @@
         "url"
       ],
       "title": "request",
-      "description": "Sends an HTTP request. Inputs the URL doesn't name go in a JSON body. A `GET` or `DELETE` has no body, so its URL names every input. `result` is `{ status, headers, body }`, with the body parsed when it's JSON. A response outside 2xx fails the action.",
+      "description": "Sends an HTTP request. Inputs the URL doesn't name go in the body, as JSON by default. A `GET` or `DELETE` has no body, so its URL names every input. `result` is `{ status, headers, body }`, with the body parsed when it's JSON. A response outside 2xx fails the action.",
       "examples": [
         {
           "type": "request",
