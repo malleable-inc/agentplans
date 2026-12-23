@@ -191,7 +191,7 @@
     },
     "with": {
       "type": "object",
-      "description": "Values bound up front, by input name: constants, or `${{ }}` expressions. The runner doesn't see them (partial application), and a host must pass each exactly as given."
+      "description": "Values bound up front, by input name, or by a field inside an object input, as in `startTime.timeZone`: constants, or `${{ }}` expressions. The runner doesn't see them (partial application), and a host must pass each exactly as given."
     },
     "description": {
       "type": "string",
@@ -202,7 +202,7 @@
       "additionalProperties": {
         "type": "object"
       },
-      "description": "What the action takes: a JSON Schema per input, by name. Inputs bound in `with` are hidden from the runner."
+      "description": "What the action takes: a JSON Schema per input, by name. What `with` binds is hidden from the runner."
     },
     "design": {
       "type": "object",
