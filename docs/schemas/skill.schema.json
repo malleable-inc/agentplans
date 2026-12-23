@@ -3,7 +3,7 @@
   "$id": "https://agentplans.co/schemas/skill.schema.json",
   "type": "object",
   "title": "SKILL.md",
-  "description": "A standard Agent Skill whose `metadata.workflow` names its `WORKFLOW.md`, which holds the fields a skill can't. Its frontmatter is an Agent Skill's (`agent-skill.schema.json`), with no fields of its own, so any skill host loads it, the standard's validator passes it, and hosts that refuse other fields accept its upload. It only requires `metadata.workflow`, which is what marks the skill as a workflow. The body below the frontmatter describes the process in prose, with links to the stage files: the runner reads it on every stage, and a harness that only knows skills follows it on its own.",
+  "description": "Every `SKILL.md` in a workflow: the top one, which describes the process, and each skill it bundles at `skills/<name>/SKILL.md`. Its frontmatter is an Agent Skill's (`agent-skill.schema.json`), with no fields of its own, so any skill host loads it, the standard's validator passes it, and hosts that refuse other fields accept its upload. `metadata.workflow` marks the skill as a workflow and names its `WORKFLOW.md`, which holds the fields a skill can't. The body below the frontmatter is prose: at the top, the process, with links to the stage files, which the runner reads on every stage and a harness that only knows skills follows on its own; in a bundled skill, its instructions.",
   "examples": [
     {
       "name": "expense-approval",
@@ -11,6 +11,10 @@
       "metadata": {
         "workflow": "WORKFLOW.md"
       }
+    },
+    {
+      "name": "tone-of-voice",
+      "description": "How to write to customers. Use it for every email."
     }
   ],
   "allOf": [
@@ -18,24 +22,18 @@
       "$ref": "agent-skill.schema.json"
     }
   ],
-  "required": [
-    "metadata"
-  ],
   "properties": {
     "metadata": {
       "type": "object",
       "properties": {
         "workflow": {
-          "type": "string",
-          "description": "The workflow's `WORKFLOW.md`, relative to `SKILL.md`.",
+          "description": "The `WORKFLOW.md` beside this `SKILL.md`, which makes the skill a workflow. A workflow's top `SKILL.md` must have it. In a bundled skill it makes a sub-workflow when that `WORKFLOW.md` has stages, and a subagent when it has none.",
           "examples": [
             "WORKFLOW.md"
-          ]
+          ],
+          "type": "string"
         }
       },
-      "required": [
-        "workflow"
-      ],
       "additionalProperties": {
         "type": "string"
       }
