@@ -579,6 +579,9 @@
             "${{ managerEmail }}"
           ]
         },
+        "subject": {
+          "type": "string"
+        },
         "with": {
           "default": {},
           "$ref": "#/$defs/with"
@@ -631,10 +634,11 @@
       "required": [
         "type",
         "path",
-        "to"
+        "to",
+        "subject"
       ],
       "title": "email",
-      "description": "Sends an email whose subject and body come from a JSX file."
+      "description": "Sends an email whose body is a JSX file."
     },
     "mcp": {
       "type": "object",
