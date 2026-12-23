@@ -97,6 +97,7 @@
       }
     },
     "components": {
+      "default": {},
       "description": "What its stages run and offer, by name: scripts, requests, emails, MCP tools, sub-workflows and subagents, web and custom tools, sleeps and forms. A stage names them; a tool is called by its component's name. A sub-workflow's stages name its own, and a subagent offers all of its own as tools.",
       "type": "object",
       "propertyNames": {
@@ -243,8 +244,6 @@
       ]
     },
     "script": {
-      "title": "script",
-      "description": "Runs a script: TypeScript whose top-level code declares each input as a `declare const` and each output as an exported variable, with their types. A harness sandboxes it: it reads only its workflow's folder and a temp folder, writes only the temp folder, gets none of the harness's environment and no connection, and reaches only the domains under `network`. A service that needs a credential is called with a `request`.",
       "type": "object",
       "properties": {
         "type": {
@@ -253,7 +252,7 @@
         },
         "path": {
           "type": "string",
-          "description": "The script's file, in the workflow's folder. It declares its own inputs and outputs.",
+          "description": "The script's file, in the workflow's folder. It declares the same inputs and outputs, with their TypeScript types.",
           "examples": [
             "scripts/pi.ts"
           ]
@@ -300,6 +299,10 @@
           ],
           "additionalProperties": false
         },
+        "input": {
+          "default": {},
+          "$ref": "#/$defs/input"
+        },
         "tools": {
           "type": "array",
           "items": {
@@ -345,16 +348,50 @@
         "browser": {
           "type": "boolean"
         },
-        "input": {
-          "not": {}
-        },
         "output": {
-          "not": {}
+          "default": {},
+          "description": "What the script gives: a JSON Schema per output, by name. `returns` reads each as `result.<name>`.",
+          "examples": [
+            {
+              "piDigits": {
+                "type": "string"
+              }
+            }
+          ],
+          "$ref": "#/$defs/input"
         }
       },
       "required": [
         "type",
         "path"
+      ],
+      "title": "script",
+      "description": "Runs a script: TypeScript whose top-level code declares each input as a `declare const` and each output as an exported variable, with their types, the same ones `input` and `output` list. A harness sandboxes it: it reads only its workflow's folder and a temp folder, writes only the temp folder, gets none of the harness's environment and no connection, and reaches only the domains under `network`. A service that needs a credential is called with a `request`.",
+      "examples": [
+        {
+          "type": "script",
+          "path": "scripts/pi.ts",
+          "input": {
+            "digits": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "groupSize": {
+              "type": "integer"
+            }
+          },
+          "output": {
+            "piDigits": {
+              "type": "string"
+            }
+          },
+          "with": {
+            "groupSize": 10
+          },
+          "returns": {
+            "piDigits": "${{ result.piDigits }}"
+          }
+        }
       ]
     },
     "request": {
