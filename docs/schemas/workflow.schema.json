@@ -1340,11 +1340,13 @@
               "description": "What the key holds, for the runner and for people reading the workflow.",
               "type": "string"
             },
-            "value": {
-              "description": "A read-only value available from the start of every execution."
-            },
             "default": {
-              "description": "The starting value. Use `null` for a key that may otherwise stay unset."
+              "description": "Starting value when neither configuration nor execution input supplies one."
+            },
+            "constant": {
+              "description": "Read-only. Supply the value in configuration.yml.",
+              "type": "boolean",
+              "const": true
             },
             "secret": {
               "description": "Hidden from the runner.",
@@ -1373,11 +1375,13 @@
               "description": "What the key holds, for the runner and for people reading the workflow.",
               "type": "string"
             },
-            "value": {
-              "description": "A read-only value available from the start of every execution."
-            },
             "default": {
-              "description": "The starting value. Use `null` for a key that may otherwise stay unset."
+              "description": "Starting value when neither configuration nor execution input supplies one."
+            },
+            "constant": {
+              "description": "Read-only. Supply the value in configuration.yml.",
+              "type": "boolean",
+              "const": true
             },
             "secret": {
               "description": "Hidden from the runner.",
@@ -1392,12 +1396,15 @@
             },
             "schema": {
               "not": {}
+            },
+            "value": {
+              "not": {}
             }
           }
         }
       ],
       "title": "Data key",
-      "description": "A JSON Schema for the key's value (`type`, `enum`, `format`, …), flat or nested under schema. Only outer default initializes the key.",
+      "description": "A JSON Schema for the key's value (`type`, `enum`, `format`, …), flat or nested under schema. Use configuration.yml to supply initial values.",
       "examples": [
         {
           "type": "number",
@@ -1415,7 +1422,7 @@
           "items": {
             "type": "string"
           },
-          "default": []
+          "constant": true
         }
       ]
     },
