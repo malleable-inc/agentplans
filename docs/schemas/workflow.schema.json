@@ -345,8 +345,18 @@
           ],
           "$ref": "#/$defs/duration"
         },
-        "browser": {
-          "type": "boolean"
+        "globals": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "What it uses that its harness defines, by name, beside `tools`. The script declares what it needs from each, and a harness refuses one it doesn't provide.",
+          "examples": [
+            [
+              "browser"
+            ]
+          ]
         },
         "output": {
           "default": {},
