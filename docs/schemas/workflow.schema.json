@@ -1507,6 +1507,29 @@
             "type": {
               "type": "string",
               "const": "webhook"
+            },
+            "payload": {
+              "description": "For `webhook`, a JSON Schema for the request body. A delivery that doesn't match it starts nothing. Where it lists `properties`, `returns` can read only those, unless it allows others.",
+              "examples": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "customer": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "customer"
+                  ]
+                }
+              ],
+              "type": "object"
             }
           },
           "required": [
