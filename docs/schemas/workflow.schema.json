@@ -1507,16 +1507,10 @@
             "type": {
               "type": "string",
               "const": "webhook"
-            },
-            "binding": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The name of the webhook endpoint in the engine. The engine verifies each delivery."
             }
           },
           "required": [
-            "type",
-            "binding"
+            "type"
           ]
         },
         {
@@ -1541,6 +1535,11 @@
         {
           "type": "object",
           "properties": {
+            "id": {
+              "description": "The canonical identifier for this entry point. Defaults to its name. Keep it when renaming, so its address, links and settings carry over.",
+              "type": "string",
+              "minLength": 1
+            },
             "next": {
               "type": "string",
               "minLength": 1,
@@ -1614,6 +1613,11 @@
         {
           "type": "object",
           "properties": {
+            "id": {
+              "description": "The canonical identifier for this entry point. Defaults to its name. Keep it when renaming, so its address, links and settings carry over.",
+              "type": "string",
+              "minLength": 1
+            },
             "next": {
               "type": "string",
               "minLength": 1,
@@ -1685,6 +1689,11 @@
         {
           "type": "object",
           "properties": {
+            "id": {
+              "description": "The canonical identifier for this entry point. Defaults to its name. Keep it when renaming, so its address, links and settings carry over.",
+              "type": "string",
+              "minLength": 1
+            },
             "next": {
               "type": "string",
               "minLength": 1,
