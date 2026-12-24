@@ -1798,7 +1798,7 @@
       "properties": {
         "description": {
           "type": "string",
-          "description": "Explain what the table holds and when to read or write it. The runner sees this at every stage."
+          "description": "Explain what the table holds and when to read or write it. The runner sees this at every stage for tables it can access."
         },
         "schema": {
           "description": "Every row must match this schema. A child Agent Plan that declares the same table must use the same schema and access rules.",
@@ -1809,7 +1809,8 @@
           "type": "string",
           "enum": [
             "append-only",
-            "read-write"
+            "read-write",
+            "script-only"
           ]
         }
       },
