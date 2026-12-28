@@ -205,7 +205,7 @@
       "additionalProperties": {
         "type": "object"
       },
-      "description": "Give each input a name and a JSON Schema. When the runner calls a tool, it supplies only the inputs left open by `with`. The runner cannot see the bound values. For automatic actions, supply every required input through `with`."
+      "description": "Give each input a name and a JSON Schema. When the runner calls a tool, it supplies only the inputs left open by `with`. The runner cannot see the bound values. For automatic actions, supply every input through `with`."
     },
     "design": {
       "type": "object",
