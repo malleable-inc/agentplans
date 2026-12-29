@@ -1532,59 +1532,17 @@
               "type": "object"
             },
             "ignore_when": {
-              "description": "For `webhook`, rules for requests to accept without starting an execution. Each rule checks one top-level field of the request body, and a request that matches any rule is ignored. Rules are checked before the body is validated against the `payload` schema.",
+              "description": "For `webhook`, expressions that say which requests to accept without starting an execution. Each reads the request body as `execution.event`, and a request is ignored when any of them is true. An expression that fails, for example because a field is missing, doesn't ignore the request. They run before the body is validated against the `payload` schema.",
               "examples": [
                 [
-                  {
-                    "field": "action",
-                    "equals": "edited"
-                  }
+                  "${{ has(execution.event.comment) && execution.event.comment.user.type == 'Bot' }}"
                 ]
               ],
               "minItems": 1,
               "type": "array",
               "items": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "field": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "A field at the top level of the request body."
-                      },
-                      "equals": {
-                        "type": "string",
-                        "description": "Ignore a request whose field is exactly this text."
-                      }
-                    },
-                    "required": [
-                      "field",
-                      "equals"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "field": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "A field at the top level of the request body."
-                      },
-                      "is_empty_array": {
-                        "type": "boolean",
-                        "const": true,
-                        "description": "Ignore a request whose field is an empty list."
-                      }
-                    },
-                    "required": [
-                      "field",
-                      "is_empty_array"
-                    ],
-                    "additionalProperties": false
-                  }
-                ]
+                "type": "string",
+                "minLength": 1
               }
             }
           },
