@@ -65,20 +65,6 @@
       "type": "string",
       "minLength": 1
     },
-    "network": {
-      "default": [],
-      "description": "List the domains sandboxed scripts can reach. A leading `*` covers subdomains. Scripts have no network access by default.",
-      "examples": [
-        [
-          "api.github.com",
-          "*.example.com"
-        ]
-      ],
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
     "data": {
       "default": {},
       "description": "Give each value the Agent Plan collects a key. Expressions can read it as `<key>` or `data.<key>`. The format reserves `data`, `execution`, `answers`, `submitValue`, `result` and `handoffs`.",
@@ -348,6 +334,20 @@
             ]
           ]
         },
+        "network": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(\\*|localhost|(\\*\\.)?([a-z0-9_-]+\\.)+[a-z0-9-]+)$"
+          },
+          "description": "List the domains the script can reach from its sandbox. A leading `*.` covers subdomains, and `*` alone covers every domain. A script has no network access by default. A harness rejects a list it cannot support.",
+          "examples": [
+            [
+              "api.github.com",
+              "*.example.com"
+            ]
+          ]
+        },
         "timeout": {
           "type": "string",
           "pattern": "^\\s*(\\d+(?:\\.\\d+)?)\\s*(second|minute|hour|day|week)s?\\s*$",
@@ -389,7 +389,7 @@
         "path"
       ],
       "title": "script",
-      "description": "The engine runs the TypeScript file from top to bottom. At the top level, declare each input with `declare const` and export a variable for each output. Their types must match `input` and `output`. By default, the script runs in a sandbox. It can read files in the Agent Plan’s folder and a temporary folder. It can write only to the temporary folder and reach only the domains listed in `network`. It has no access to the harness’s environment variables or connections. Use a `request` component to call a service that requires credentials.",
+      "description": "The engine runs the TypeScript file from top to bottom. At the top level, declare each input with `declare const` and export a variable for each output. Their types must match `input` and `output`. By default, the script runs in a sandbox. It can read files in the Agent Plan’s folder and a temporary folder. It can write only to the temporary folder and reach only the domains its `network` lists. It has no access to the harness’s environment variables or connections. Use a `request` component to call a service that requires credentials.",
       "examples": [
         {
           "type": "script",

@@ -83,7 +83,6 @@ Skill's, with a `name` matching its folder and a `description`, and these.
 The skill file holds the prose. `WORKFLOW.md` has only frontmatter.
 
 - `model` (optional): a nonempty model preference, such as `anthropic/claude-opus-5.5` or a harness alias. Preserve unknown names. A harness that cannot resolve the name warns and uses its default. Without one, the harness picks. An agent that runs the execution itself is asked to use it.
-- `network`: the domains its scripts may reach, like `[api.github.com, "*.example.com"]` (see Scripts).
 - `data`: the collected data, one key each:
   - Write JSON Schema keywords flat or put them all inside `schema`. Mixing the two is invalid. Outer `description` describes the key. Inner `description` and `default` are schema annotations. Draft 1 reserves `schema`, `collect_by` and `as_file` here. Move any draft 0 custom schema keywords with these names inside `schema`. A schema that isn't valid JSON Schema is refused (`valid-data-schema`).
   - `collect_by` names the component responsible for gathering a value. Deterministic outputs use the producer's `returns`, including `append`.
@@ -900,9 +899,25 @@ own, and may not run on another.
 
 A harness sandboxes scripts. A script reads only its plan's folder and a
 temp folder, writes only the temp folder, gets none of the harness's
-environment and no credentials, and reaches only the domains listed under
-`network` in `WORKFLOW.md`, none by default. A service that needs a credential
+environment and no credentials, and reaches only the domains its component
+lists under `network`, none by default. A service that needs a credential
 is called with a request or an MCP tool.
+
+```yaml
+components:
+  fetch-rates:
+    type: script
+    path: scripts/fetch-rates.ts
+    network: [api.example.com, "*.example.org"]
+    output:
+      rates: { type: object }
+```
+
+Each entry is a domain without a scheme, port or path. `*.example.org` covers
+its subdomains but not `example.org` itself, and `"*"` alone covers every
+domain. List the domains a script needs; use `"*"` only when they aren't known
+ahead of time. A harness refuses a list it can't support, and says so if it
+doesn't hold scripts to it.
 
 `unsandboxed: true` on a script runs it on the user's computer as
 them instead: their files, network and command-line tools, with their home
