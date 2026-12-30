@@ -504,9 +504,10 @@ A skill runs in one of three ways:
   Its `data` is what it's given and what it hands back, and its `model` is the
   one its runner should use. It can't complete until it has set every key the
   calling component's `returns` reads from `result`; give a key it may leave
-  unset a `default`, such as `null`. It has no entry points, and it finishes in one
-  turn, ending with `complete-stage`: it doesn't get `render-ui`, can't sleep,
-  and starts only subagents, which it waits for.
+  unset a `default`, such as `null`. It has no entry points. It can
+  call its tools as often as it needs, and ends with `complete-stage`, but it
+  can't pause, since its caller is waiting for it: it doesn't get `render-ui`,
+  can't sleep, and starts only subagents, which it waits for.
 - **As a child plan.** When the child's `WORKFLOW.md` has stages, the
   component starts it at the first invoked entry point it lists. The child has
   its own data, components, stages and assets, and can wait on people.
