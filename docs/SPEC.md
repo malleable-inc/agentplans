@@ -103,6 +103,8 @@ The skill file holds the prose. `WORKFLOW.md` has only frontmatter.
 
 Each entry requires `next` (the first stage) and a `description` of when to
 start here. The description guides selection but grants no permission.
+An optional `name`, such as `Every Monday`, is what a harness can show people
+in place of the entry's ID.
 A plan with stages needs at least one (`require-entry-point`).
 Choose one start kind:
 
@@ -326,6 +328,7 @@ neither can have an effect's.
     Don't bind an object both ways.
   - If an effect binds individual fields of an object, bind all of that
     object's required fields.
+- `name`: what a harness can show people in place of its key, such as `Request approval`. Left out, they see the key. Everything that refers to it uses the key.
 - `returns`: data keys set from `result`. A key set to `{ append: … }` adds to a list instead. A script's `result` is its outputs. When a path of `result` isn't there, such as the first item of an empty list, its key is left as it was, the other keys are set, and the runner is told. An expression that computes from a missing value fails the action.
 - `design`: an optional presentation hint (see Message designs).
 - `retry`: total `attempts` and optional `delay` between attempts, after any

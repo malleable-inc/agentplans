@@ -265,6 +265,14 @@
           "description": "Set to `true` to run the script as the user on their own computer. It has access to the user’s files, including their home folder. It can also use their network and command-line tools. The harness keeps its keys private and should show the user which actions run this way.",
           "type": "boolean"
         },
+        "name": {
+          "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+          "examples": [
+            "Request approval"
+          ],
+          "type": "string",
+          "minLength": 1
+        },
         "with": {
           "default": {},
           "$ref": "#/$defs/with"
@@ -502,6 +510,14 @@
             "$ref": "#/$defs/headerValue"
           }
         },
+        "name": {
+          "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+          "examples": [
+            "Request approval"
+          ],
+          "type": "string",
+          "minLength": 1
+        },
         "with": {
           "default": {},
           "$ref": "#/$defs/with"
@@ -641,6 +657,14 @@
             }
           ]
         },
+        "name": {
+          "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+          "examples": [
+            "Request approval"
+          ],
+          "type": "string",
+          "minLength": 1
+        },
         "with": {
           "default": {},
           "$ref": "#/$defs/with"
@@ -716,6 +740,14 @@
           "examples": [
             "search_issues"
           ]
+        },
+        "name": {
+          "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+          "examples": [
+            "Request approval"
+          ],
+          "type": "string",
+          "minLength": 1
         },
         "with": {
           "default": {},
@@ -876,6 +908,14 @@
             "shell"
           ]
         },
+        "name": {
+          "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+          "examples": [
+            "Request approval"
+          ],
+          "type": "string",
+          "minLength": 1
+        },
         "with": {
           "default": {},
           "$ref": "#/$defs/with"
@@ -933,6 +973,14 @@
         "type": {
           "type": "string",
           "const": "web"
+        },
+        "name": {
+          "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+          "examples": [
+            "Request approval"
+          ],
+          "type": "string",
+          "minLength": 1
         },
         "with": {
           "default": {},
@@ -1026,6 +1074,14 @@
         "timeout": {
           "description": "How long to wait before requesting cancellation. The engine saves any available results once and ignores late results.",
           "$ref": "#/$defs/duration"
+        },
+        "name": {
+          "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+          "examples": [
+            "Request approval"
+          ],
+          "type": "string",
+          "minLength": 1
         },
         "with": {
           "default": {},
@@ -1123,6 +1179,14 @@
         "duration": {
           "$ref": "#/$defs/sleepDuration"
         },
+        "name": {
+          "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+          "examples": [
+            "Request approval"
+          ],
+          "type": "string",
+          "minLength": 1
+        },
         "with": {
           "default": {},
           "$ref": "#/$defs/with"
@@ -1202,6 +1266,14 @@
           "description": "Tell the agent what to add, fill in or reword before showing the form in a stage. Omit `with` when you supply guidance. Without guidance, the form appears as written. Entry points always show the original form.",
           "examples": [
             "Above the questions, show what they planned yesterday."
+          ],
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+          "examples": [
+            "Request approval"
           ],
           "type": "string",
           "minLength": 1
@@ -1306,6 +1378,14 @@
               "type": "string",
               "minLength": 1,
               "pattern": "^(?!(?:script|request|email|mcp|agent|web|custom-tool|sleep|ui-design)$)"
+            },
+            "name": {
+              "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+              "examples": [
+                "Request approval"
+              ],
+              "type": "string",
+              "minLength": 1
             },
             "with": {
               "default": {},
@@ -1572,6 +1652,14 @@
         {
           "type": "object",
           "properties": {
+            "name": {
+              "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+              "examples": [
+                "Request approval"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
             "next": {
               "type": "string",
               "minLength": 1,
@@ -1645,6 +1733,14 @@
         {
           "type": "object",
           "properties": {
+            "name": {
+              "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+              "examples": [
+                "Request approval"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
             "next": {
               "type": "string",
               "minLength": 1,
@@ -1716,6 +1812,14 @@
         {
           "type": "object",
           "properties": {
+            "name": {
+              "description": "What a harness can show people in place of the key. Left out, they see the key. Nothing refers to a component or an entry point by this name.",
+              "examples": [
+                "Request approval"
+              ],
+              "type": "string",
+              "minLength": 1
+            },
             "next": {
               "type": "string",
               "minLength": 1,
