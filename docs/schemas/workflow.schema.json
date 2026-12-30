@@ -1572,11 +1572,6 @@
         {
           "type": "object",
           "properties": {
-            "id": {
-              "description": "The canonical identifier for this entry point. Defaults to its name. Keep it when renaming, so its address, links and settings carry over.",
-              "type": "string",
-              "minLength": 1
-            },
             "next": {
               "type": "string",
               "minLength": 1,
@@ -1650,11 +1645,6 @@
         {
           "type": "object",
           "properties": {
-            "id": {
-              "description": "The canonical identifier for this entry point. Defaults to its name. Keep it when renaming, so its address, links and settings carry over.",
-              "type": "string",
-              "minLength": 1
-            },
             "next": {
               "type": "string",
               "minLength": 1,
@@ -1726,11 +1716,6 @@
         {
           "type": "object",
           "properties": {
-            "id": {
-              "description": "The canonical identifier for this entry point. Defaults to its name. Keep it when renaming, so its address, links and settings carry over.",
-              "type": "string",
-              "minLength": 1
-            },
             "next": {
               "type": "string",
               "minLength": 1,
