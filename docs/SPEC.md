@@ -1,142 +1,208 @@
 # Agent Plans specification (draft 1)
 
-An Agent Plan, or plan, is a folder that defines what an agent does, when it
-asks people for input, and what happens next. Its `SKILL.md` is an
-[Agent Skill](https://agentskills.io) that describes the process in prose.
-A harness also reads `WORKFLOW.md` and the stage files, saves progress,
-and resumes the execution when people respond.
-
-The format only adds to a skill. A plan is a skill whose stages are
-skills: each of its files is an Agent Skill's frontmatter (`name`,
-`description`, …) plus fields of its own. The root and named skills use `SKILL.md`
-with only the standard's fields, so every plan is still a valid
-skill: an agent with no harness can load it and follow the prose in
-one conversation, and a harness that knows the format enforces the rest.
-
-Each file's shape is also a JSON Schema: `skill.schema.json`,
-`workflow.schema.json` and `stage.schema.json`, each served under
-`https://agentplans.co/schemas/`, such as
-`https://agentplans.co/schemas/workflow.schema.json`. This document
-says what the fields mean and the rules that span files.
-
-## Terms
-
-- A **plan** (Agent Plan) is a folder of files in this format.
-- A **harness** is a program that runs plans: it keeps each execution's
-  state, runs actions, shows forms to people and sends emails.
-- An **execution** is one pass through a plan, from an entry point to its
-  last stage.
-- A **stage** is one step of a plan: a contract the harness enforces and
-  guidance an agent follows.
-- The **runner** is the AI agent that does a stage's work. A harness can run a
-  model itself (a model runner), or guide an agent that is already running
-  somewhere else, such as one in a chat client (a client runner).
-- A **host** is an agent program an execution runs inside, when the runner is
-  that program's own agent and can call that program's own tools.
-- An **action** is something the harness does for a stage: run a script, send
-  a request or an email, start a child plan or a subagent, call an MCP tool.
-- A **component** is an action the plan defines once, by name, in
-  `WORKFLOW.md`. Stages name the components they run and offer.
-- A **stage effect** is an action the harness runs at a fixed point of a stage. A
-  **tool** is an action the runner may call during its turn.
-- A **handoff** is a named way for an existing execution to resume.
+An Agent Plan is a folder that describes a process an agent can follow.
+Write the process in `SKILL.md` as an [Agent Skill](https://agentskills.io)
+so an agent can follow it in one conversation without an engine.
+Put the rules the Agent Plans engine enforces in `WORKFLOW.md` and the stage
+files. The engine saves progress and resumes the execution when people respond.
 
 ## Layout
 
 ```
 team-offsite/
-  SKILL.md                     # a standard Agent Skill; metadata.workflow names WORKFLOW.md
+  SKILL.md                     # Agent Skill with metadata.workflow set to WORKFLOW.md
   WORKFLOW.md                  # data, MCP servers, components and entry points, in frontmatter
-  ui/plan-offsite.tsx          # UI designs, emails and scripts sit in the plan's folders
+  ui/plan-offsite.tsx          # form
   emails/date-picked.tsx
   stages/
-    invite.md                  # one file per stage: contract in frontmatter, guidance in the body
+    invite.md                  # one file per stage
     pick-a-date.md
   skills/
-    ask-attendee/              # a child with its own WORKFLOW.md: the same layout, nested
-      SKILL.md                 # its guidance; metadata.workflow names WORKFLOW.md
-      WORKFLOW.md              # stages make it a child plan; none, a subagent
+    ask-attendee/              # child Agent Plan
+      SKILL.md                 # points to the child’s WORKFLOW.md
+      WORKFLOW.md
       ui/availability.tsx
       emails/ask.tsx
       stages/ask.md
 ```
 
-- Every file's frontmatter starts with an Agent Skill's fields: a `name` (lowercase and hyphenated) and a `description` saying what it does, and optionally the standard's others.
-- A stage is one file, `stages/<id>.md`.
-- Paths resolve from the plan's folder, the one its `WORKFLOW.md` is in.
-- The `# Title` heading that a `SKILL.md` or a stage opens with is its title, for people to read; the body below it is the runner's guidance.
-- UI designs and emails are JSX files. Which tags they may use is up to the harness.
+Paths start at the folder containing `WORKFLOW.md`. The example Agent Plan
+is named `team-offsite`. The YAML examples below show file fragments.
+A `---` between fragments separates files.
+
+## Terms
+
+- An **execution** follows an Agent Plan from an entry point to a final stage.
+- A **stage** combines rules for the engine with instructions for the **runner**,
+  the AI agent doing the work. The engine can run a model directly (a model
+  runner) or guide an agent already running elsewhere (a client runner).
+- A **harness** hosts the agent. A **host** can supply its own agent and tools
+  for an execution (see Hosts).
+- A **component** defines an action by name. The engine runs a **stage effect**
+  automatically. The runner decides when to call a **tool**.
+- A **handoff** names a way to resume an existing execution.
+
+## Files
+
+Start each Markdown file with YAML frontmatter between two `---` lines.
+Use the standard Agent Skills fields in all three kinds of file.
+In the tables below, angle brackets mark names you supply.
+
+| Field | Value |
+| --- | --- |
+| `name` | Required. Match the folder name, or the stage ID for a stage file. Use up to 64 lowercase letters and digits with single hyphens between words. |
+| `description` | Required. Explain what the skill or stage does and when to use it in 1–1,024 characters. |
+| `license` | Optional license name or file name. |
+| `compatibility` | Optional environment requirements in 1–500 characters. |
+| `metadata` | Map names to strings. See SKILL.md for the required workflow reference. |
+| `allowed-tools` | Optional space-separated tool names. |
+
+The JSON Schemas for frontmatter are `skill.schema.json`, `workflow.schema.json`
+and `stage.schema.json` under `https://agentplans.co/schemas/`.
+This specification also covers rules that span files.
 
 ## SKILL.md
 
-- Only the Agent Skills fields, so the standard's validator passes it: `name`, `description`, and optionally `license`, `compatibility`, `metadata` and `allowed-tools`.
-- `name` is lowercase and hyphenated, and matches the folder.
-- `metadata.workflow` names its `WORKFLOW.md`. It's what marks the skill as a plan, so the top `SKILL.md` must have it. `skill.schema.json` leaves it optional, since a skill in `skills/` may not be a plan.
-- Title: what people see as the plan's name, in sentence case and as few words as possible, such as `# Expense approval`.
-- Body: the process in prose, with links to the stage files. The runner reads it on every stage, and a plain skill harness follows it on its own.
+Use only the standard fields. Some agents reject extra fields. In the root
+skill, set `workflow` under `metadata` to `WORKFLOW.md`. The schema allows
+omission because a skill under `skills/` can stand alone.
+
+After the frontmatter, write a short sentence-case title such as
+`# Expense approval`. Describe the process below it and link to the stage
+files. The runner reads these instructions at every stage.
 
 ## WORKFLOW.md
 
-The plan's fields, which a `SKILL.md` can't carry: some skill hosts refuse
-one with fields the standard doesn't define. Its frontmatter is an Agent
-Skill's, with a `name` matching its folder and a `description`, and these.
-The skill file holds the prose. `WORKFLOW.md` has only frontmatter.
+Use frontmatter only. For each mapping, choose an ID for each item and put
+its fields under that ID.
 
-- `model` (optional): a nonempty model preference, such as `anthropic/claude-opus-5.5` or a harness alias. Preserve unknown names. A harness that cannot resolve the name warns and uses its default. Without one, the harness picks. An agent that runs the execution itself is asked to use it.
-- `data`: the collected data, one key each:
-  - Write JSON Schema keywords flat or put them all inside `schema`. Mixing the two is invalid. Outer `description` describes the key. Inner `description` and `default` are schema annotations. Draft 1 reserves `schema`, `collect_by` and `as_file` here. Move any draft 0 custom schema keywords with these names inside `schema`. A schema that isn't valid JSON Schema is refused (`valid-data-schema`).
-  - `collect_by` names the component responsible for gathering a value. Deterministic outputs use the producer's `returns`, including `append`.
-  - `as_file: true` fetches an incoming URL before committing the write. Store a file handle and make the file available to the runner. A failed fetch fails the write.
-  - `constant: true` marks a read-only key. Supply its value under `values` in the root `configuration.yml`. Omit `constant` for a mutable key. `constant: false` is invalid.
-  - `default` gives a mutable key a starting value. Configuration can override it, and execution input takes precedence over both.
-  - `secret: true` hides the value from the runner. Never put credentials in `WORKFLOW.md`.
-  - Reserved names: `data`, `execution`, `answers`, `submitValue`, `result`, `handoffs`.
-- `mcp_servers`: the MCP servers its `mcp` components call (see MCP).
-- `components`: what its stages run and offer, by name (see Components).
-- `memory`: tables that keep their rows across executions (see Memory).
-- `skills` maps IDs to skill declarations (see Skills and child plans).
-- `channels` optionally maps audience IDs to objects with a `description`.
-- `entry_points` maps IDs to the ways an execution can start. A plan without stages has none (see Skills, subagents and child plans).
-
-### Entry points
-
-Each entry requires `next` (the first stage) and a `description` of when to
-start here. The description guides selection but grants no permission.
-An optional `name`, such as `Every Monday`, is what a harness can show people
-in place of the entry's ID.
-A plan with stages needs at least one (`require-entry-point`).
-Choose one start kind:
-
-- `form` names a `ui-design` component without `with`, since there is no data yet (see UI designs and emails). Submission supplies `answers` and `submitValue`.
-- Omit both `form` and `event` for direct invocation. A caller supplies initial
-  data. Only here may `required_inputs` guide callers. A person or program may
-  leave some out. An `agent` component that starts the plan supplies them
-  all, in `with` or `input` (`require-sub-workflow-input`).
-- `event` declares a `type` and its configuration. Harnesses advertise supported
-  configurations and payload schemas and validate deliveries before starting.
-
-| Event type | Configuration and delivery |
+| Field | Value |
 | --- | --- |
-| `app` | The optional `messages` field is a nonempty description of which messages match. Omit it when no additional message criteria apply. The harness selects conversations, checks grants and supplies message and source context. |
-| `webhook` | `payload` optionally gives a JSON Schema for the request body: a request whose body doesn't match it is refused and starts nothing, and where it lists `properties`, `returns` can read only those. JSON Schema allows other fields unless `additionalProperties` is false. Without `payload`, only the data keys in `returns` check the body. `ignore_when` optionally lists expressions for requests to accept without starting an execution, such as keep-alives and changes the plan doesn't act on. Each is one `${{ }}` that reads only `execution.event`, the request body, and gives true or false. A request is ignored when any of them is true. One that fails or gives anything else ignores nothing, so guard a field that some requests lack: `has(execution.event.comment) && …`. The harness verifies a request, then checks it against `ignore_when`, and only then validates its body against the `payload` schema, so a rule can read fields `payload` doesn't declare. Handshakes start nothing either. |
-| `email` | Describe matching mail. The harness supplies the address, message fields and attachment handles. |
-| `schedule` | `cron` and an IANA `timezone`. The payload includes `scheduled_at` (the occurrence) and `fired_at` (dispatch time). |
+| `data` | Mapping of keys to value definitions. |
+| `entry_points` | Mapping of IDs to starting conditions. Required for an Agent Plan with stages. |
+| `components` | Mapping of names to actions. |
+| `skills` | Mapping of IDs to skill declarations (see Skills, subagents and child plans). |
+| `mcp_servers` | Mapping of names to servers for components or stage discovery (see MCP). |
+| `memory` | Mapping of names to tables shared across executions (see Memory). |
+| `channels` | Mapping of IDs to groups of people (see Channels). |
+| `model` | Optional nonempty model ID such as `anthropic/claude-opus-5.5` or a harness alias. The engine chooses a model if omitted and warns before falling back to its default for an unknown name. Preserve unknown names. A client runner receives the preference. |
 
-Every kind accepts `returns`. Evaluate all mappings against the same validated
-input before stage one. Use `{ value: … }` for a literal, an expression for
-a computed value or `{ append: … }` for a list addition. Missing required paths,
-invalid values or writes to constants reject the entire assignment. Only
-event mappings and `ignore_when` see `execution.event`. A data key named
-`event` remains accessible as `event` or `data.event`. Map payload fields into
-data for later stages.
-The runner receives the start context on its first turn.
+## Data
+
+Declare each key under `data`. The format reserves `data`, `execution`,
+`answers`, `submitValue`, `result` and `handoffs`.
+
+| Field under each key | Value |
+| --- | --- |
+| `description` | Tell the runner what the key holds. |
+| `schema` | Put all JSON Schema keywords here or write them all alongside these fields. Mixing the two is invalid. Inside `schema`, `description` and `default` are annotations only. |
+| `default` | Starting value for a mutable key. Use `null` if it may stay unset. |
+| `constant` | Set to `true` for a read-only key and supply its value in `configuration.yml`. Omit for mutable keys. `false` is invalid. |
+| `secret` | Set to `true` to hide the value from the runner. Keep credentials out of `WORKFLOW.md`. |
+| `collect_by` | Name the component responsible for gathering the value. For deterministic outputs use the producer’s `returns`, including `append`. |
+| `as_file` | Set to `true` to download an incoming URL and store a file handle the runner can use. A failed download fails the write. |
+
+Invalid JSON Schema fails `valid-data-schema`. Draft 1 reserves `schema`,
+`collect_by` and `as_file` at this level. Move any draft 0 custom schema
+keywords with these names inside `schema`.
+
+### Configuration
+
+Use one `configuration.yml` next to the root `SKILL.md`. Omit it if both
+sections are empty. Prefix child keys in either section with the child’s path,
+as in `skills/tally/limit`.
+
+- `values` maps data keys to constants, secrets and overrides. Supply every
+  constant and remove its declaration and value together. For mutable keys,
+  execution input takes precedence over configuration, then `default`.
+  A configured value follows the same rules for later writes as a default.
+- `harness` holds unevaluated settings defined by the harness. A setting’s
+  own name cannot contain `/`. Preserve unknown settings. A harness that
+  cannot preserve one must refuse the Agent Plan and name the setting.
+
+Put secrets only in `values` and keep files with real credentials private.
+Editors show harness settings in full and mask each secret as `"[redacted]"`.
+Keep that string to retain the stored secret for the same key or replace it
+to change the secret. It cannot initialize a secret. For other keys it is
+ordinary text.
+
+In this example, `max_retries` overrides a default of 3. An execution that
+supplies 2 starts at 2. Removing the override restores 3 for future executions.
+
+```yaml
+# configuration.yml
+values:
+  api_key: "[redacted]"
+  max_retries: 5
+  skills/tally/limit: 10
+harness:
+  some_setting: anything
+```
+
+## Entry points
+
+Define at least one entry point under `entry_points` when there are stages
+(`require-entry-point`). Omit entry points when there are no stages.
+Choose `form` or `event`, or omit both for a direct call.
+
+| Field under each entry point | Value |
+| --- | --- |
+| `next` | Required ID of the first stage. That stage cannot have preconditions. |
+| `description` | Required text explaining when to start here. It grants no access. |
+| `name` | Optional display name such as `Every Monday`. Defaults to the ID. |
+| `form` | Name of a `ui-design` component. Omit `with` on that component because there is no execution data to pass into the form. Entry points always display the original form. |
+| `event` | Event definition with a required `type` and the settings below. |
+| `required_inputs` | Optional list of mutable data keys for direct calls only. A person or program may supply partial data. An `agent` component must declare or bind every listed key in `input` or `with` (`require-sub-workflow-input`). |
+| `returns` | Optional mapping from data keys to values to save before the first stage. |
+
+The engine evaluates all `returns` against the same validated input. Use
+`{ value: … }` for a literal, an expression for a computed value or
+`{ append: … }` to add to a list. A missing required path, invalid value or
+write to a constant rejects the entire assignment. The runner receives the
+start context on its first turn.
+
+### Inside `event`
+
+Check which configurations and payloads the harness supports. It validates
+deliveries before starting an execution. Map fields from `execution.event`
+into data with `returns` for later stages. A data key named `event` remains
+available as `event` or `data.event`.
+
+| `type` | Fields beside `type` and delivery rules |
+| --- | --- |
+| `app` | Optional `messages` is nonempty text describing which messages qualify. Omit it for no extra criteria. The harness selects conversations, checks grants and supplies message and source context. |
+| `email` | Describe matching mail in the entry point’s `description`. The harness supplies the address, message fields and attachment handles. |
+| `schedule` | Supply `cron` and an IANA `timezone`. The payload gives the occurrence as `scheduled_at` and dispatch time as `fired_at`. |
+| `webhook` | Optionally set `ignore_when` and `payload` as described below. |
+
+Schedules skip occurrences before activation or while disabled. After downtime
+the engine starts one execution for the latest missed occurrence.
+
+### Webhook delivery
+
+The harness verifies each request first. Handshakes never start an execution.
+Use `ignore_when` for keep-alives or changes the Agent Plan should skip.
+
+1. `ignore_when` is a nonempty list of expressions, each a single `${{ … }}`
+   reading only the request body as `execution.event`. Accept the request
+   without starting an execution if any expression returns `true`. Errors and
+   non-Boolean results do not match. Guard optional fields with
+   `has(execution.event.comment) && …`. These checks precede validation and
+   can read fields absent from `payload`.
+2. `payload` is a JSON Schema for the body. Reject a mismatch without
+   starting an execution. Without it, only the target data keys in `returns`
+   check the body.
+3. When `payload` lists `properties`, `returns` can read only those fields
+   unless you explicitly set `additionalProperties: true`. The schema itself
+   accepts extra fields by default. Use `additionalProperties: false` to
+   reject them.
 
 ```yaml
 entry_points:
   every-monday:
     description: Start each Monday morning.
     event: { type: schedule, cron: "0 9 * * 1", timezone: America/Los_Angeles }
-    next: set-the-week # collects weekOf from the message
+    next: set-the-week
   new-order:
     description: Start when the shop sends an order.
     event:
@@ -154,65 +220,133 @@ entry_points:
     next: check-the-order
 ```
 
-## Stage frontmatter
+## Stages
 
-A stage is a skill within the plan: its frontmatter is an Agent Skill's,
-whose `name` is the stage's id and whose `description` says in a sentence what
-the stage does, and these.
+Write each stage as an Agent Skill in `stages/<id>.md`. Set `name` to the ID
+and describe the stage in one sentence. After the frontmatter, write a
+`# Title` for people and instructions for the runner below it.
 
-| Field | Meaning |
+| Frontmatter field | Value |
 | --- | --- |
-| `preconditions` | What must hold before a stage may be entered; see Preconditions. Not on a stage an entry point starts at |
-| `collects` | Data keys that must be set before the stage can finish |
-| `on_begin` | Components run as the stage begins, in order |
-| `waits_for.any_of` | Nonempty map of alternative triggers, even for a single trigger |
-| `notify` | Components that contact people after triggers are armed. Only a stage with `waits_for` has them, and it may wait without any. A notifier can call a subagent but cannot start a child plan |
-| `channels` | Optional audience hints |
-| `skills` | Ordered skill IDs |
-| `mcp_servers` | Discovery permissions by server ID |
-| `tools` | Components the runner may call, by their names. A `ui-design` here is one it may open with `render-ui` |
-| `on_complete` | Components run as the stage finishes |
-| `next` | A stage id, or `[{ to, when }]` for the runner to choose from; omit it on the last stage |
+| `preconditions` | List of conditions for entering this stage. Omit on a starting stage. |
+| `collects` | List of data keys that must have values before the stage can finish. |
+| `on_begin` | Ordered list of component names to run on entry. |
+| `waits_for` | Put a nonempty mapping of triggers under `any_of`, even for a single trigger. |
+| `notify` | Optional list of component names to run after opening the triggers. Requires `waits_for`. A notifier can call a subagent but cannot start a child Agent Plan. |
+| `tools` | List of component names the runner can call. Use `render-ui` to open a listed form. |
+| `skills` | List of skill IDs in display order. |
+| `mcp_servers` | Mapping of server IDs to discovery permissions for this stage (see MCP). |
+| `channels` | List of channel IDs (see Channels). |
+| `on_complete` | Ordered list of component names to run before checking the next stage’s preconditions. |
+| `next` | Stage ID or list of choices, each with a required `to` stage ID and optional `when` instructions. Omit on a final stage. |
 
-`when` is prose the runner judges. A rule the harness enforces goes in the
-next stage's `preconditions`.
+Use `when` for decisions the runner should make. Put rules the engine must
+enforce in the destination stage’s `preconditions`. Every stage must be
+reachable from an entry point (`no-unreachable-stage`) and have a route to
+a final stage (`no-endless-loop`). Loops need an exit.
 
-Every stage is on a route from an entry point (`no-unreachable-stage`) to a
-last stage (`no-endless-loop`). Stages can loop, as long as one of them also
-leads out.
+### Lifecycle
 
-### Handoffs and audiences
+1. The engine runs `on_begin`, opens all triggers together and runs `notify`
+   once. A stage with triggers waits for one to fire (see Waiting for responses).
+2. The runner works with the available tools, then calls `complete-stage`.
+   The engine rejects an invalid destination before running `on_complete`.
+   It also rejects the call if a missing `collects` key cannot be set by
+   `on_complete`.
+3. The engine runs `on_complete`, checks `collects` again and evaluates the
+   destination’s preconditions. If a check fails, the runner learns why and
+   stays in the current stage. On the next attempt the engine repeats only
+   the `on_complete` actions that failed.
+4. On success the engine closes this stage’s handoffs and starts the next
+   stage. After a final stage it ends the execution and passes the data to
+   the parent, if any.
 
-Each key under `any_of` names one trigger, with optional `returns`. A key is
-letters, digits and underscores, starting with a letter, so that
-`handoffs.<key>.url` can read it:
+The engine saves state after every step and resumes active executions on
+restart. Make effects safe to repeat because a crash can cause another
+attempt. A model runner continues one conversation across all stages.
 
-- `form` names a `ui-design` component (see UI designs and emails). The components in the
-  stage's `notify`, `tools` and `on_complete` can read its link as
-  `handoffs.<key>.url`. A `ui-design` cannot read `handoffs`, even in `tools`.
-  The harness resolves recipients, checks access and
-  renders the form. Once the wait closes the link takes no more answers; what
-  it shows then is up to the harness, say the answer or how the execution is
-  going.
-- `reply_to` names a component in this stage's `notify`. The harness correlates
-  the reply with the message that component sent.
-- `timer` is a duration measured from arming the group.
+### The runner’s tools
 
-In a later stage, an effect (`on_begin`, `notify` or `on_complete`) can read
-the link only if every route to that stage passes through the stage that
-opens the form. A tool can reference the link even if a route skips that
-stage because the runner can skip the call.
+Reserve these names even when a stage has its own `tools`. Also reserve
+`write-file`, `fail-execution`, `show-artifact` and
+`sleep-until-sub-workflows-complete` for tools a harness can add.
 
-When the runner opens a form of its own on the stage (`render-ui`), `notify`
-runs again, and `handoffs.<key>.url` is that form's link.
+| Built-in tool | Use |
+| --- | --- |
+| `collect-data` | Set mutable, non-secret data keys. Use `overwrite: true` to replace a collected value. |
+| `complete-stage` | Finish the stage. For a list of destinations, pass the chosen ID as `next`. See Preconditions for `acknowledgedUnmetConditions`. |
+| `render-ui` | Pass a listed form’s name as `design` or one `<Form>` as `source`. The form opens as a handoff. The runner resumes with the answer as the tool result. |
+| `read-file` | Read a URI from the tool description. Request the resource itself, a CEL expression’s value or the rows from a SQL SELECT. |
 
-A tool that reads the link can nudge someone who hasn't answered, say once a
-`timer` resumes the stage. The link can still be read after the form is
-answered.
+## Preconditions
 
-The link is there from `notify` on, which runs after `on_begin`, and for every
-component of a later stage. If the stage runs again, the link is the newest
-form's.
+Each item in `preconditions` has a `kind`, an optional `description` and
+`required` (default `true`). The engine checks these after the previous
+stage’s `on_complete`.
+
+| `kind` | Required fields beside `kind` |
+| --- | --- |
+| `expression` | `name` identifies the condition. Write bare CEL over the data in `expression`. It must evaluate to true. |
+| `child_output` | `from` names an earlier `agent` component. The child must finish and deliver `key` to the parent. The key identifies the condition. |
+
+An expression cannot rely on data set only in this stage or later, but can
+read a key supplied only by a caller. An earlier stage must run the component
+in `from` (`no-precondition-on-later-data`) and its `returns` must set `key`
+(`no-precondition-on-unreturned-data`).
+
+An unmet required condition blocks the transition if no active child can
+satisfy it. To proceed past an unmet optional condition, pass its identifier
+in `acknowledgedUnmetConditions`.
+
+Otherwise, if a child can satisfy a pending condition the runner hasn’t
+acknowledged, the engine waits for **all** children of this execution to finish.
+The runner receives `child-completed` or `child-failed` tool results in the
+current stage and calls `complete-stage` again. Any optional condition still
+unmet needs acknowledgment to proceed.
+
+```yaml
+# stages/approved.md
+preconditions:
+  - kind: expression
+    name: approved
+    expression: route == "approve_now" || decision == "approved"
+```
+
+## Waiting for responses
+
+Give each trigger a name under `waits_for.any_of`. Start with a letter and
+use only letters, digits and underscores. Choose one field below per trigger.
+Add `returns` beside it to save data from the response.
+
+| Field | Value |
+| --- | --- |
+| `form` | Name of a `ui-design` component. The engine resolves recipients, checks access and displays the form. |
+| `reply_to` | Name of a component in this stage’s `notify`. The engine matches replies to the message it sent. |
+| `timer` | Duration from the moment the engine opens the triggers. |
+
+The first accepted trigger resumes the runner with its name and payload.
+The engine applies each trigger’s `returns` only when it fires. A form submission or reply
+closes all alternatives. A timer closes only itself, so another response can
+still reach the runner until the stage ends. Late responses cannot start
+another execution.
+
+### Form links
+
+Use `handoffs.<key>.url` with the trigger name. The link becomes available
+after `on_begin`, in `notify`, `tools` and `on_complete`. A `ui-design`
+cannot read links, even as a tool.
+
+In later stages an effect can read a link only if every route passes through
+the stage that opened the form. A tool may reference the link even when some
+routes skip the form. On those routes the runner can skip the call.
+
+Opening a form with `render-ui` runs `notify` again with the new link.
+Repeating a stage also gives the newest link. The link remains readable
+after the wait closes, but accepts no more answers. The harness decides
+whether to show the answer, execution progress or another view.
+
+In this fragment, `ask-approver` is a separately defined notifier. After
+the timer fires the runner can call `nudge` to send a reminder.
 
 ```yaml
 # WORKFLOW.md
@@ -238,114 +372,76 @@ notify: [ask-approver]
 tools: [nudge]
 ```
 
-A harness uses a stage's `channels` to compose views. Omission
-means everyone with access, `[]` means unattended, and a list names relevant
-audiences or decision makers. Without declarations, default to a shared view
-and warn about undeclared names. These hints confer no access and impose no
-delivery, content filtering or rendering rules, even on unattended stages.
-
-## Preconditions
-
-When the runner calls `complete-stage`, the harness runs the current stage's
-`on_complete`, then checks the destination stage's preconditions before leaving
-the current stage. A precondition can therefore need what `on_complete` sets. If
-one doesn't hold, the execution stays on the current stage (see Lifecycle).
-
-- `kind: expression` evaluates bare CEL over the data. Use `name` to identify
-  the condition.
-- `kind: child_output` is met once a child started by the `agent`
-  component `from` has settled and delivered `key` to the parent. The
-  condition is identified by `key`.
-
-Both are checked before the stage begins, so an expression can't read data that
-only this stage or a later one sets, and an earlier stage runs the component in
-`from` (`no-precondition-on-later-data`), whose `returns` set `key`
-(`no-precondition-on-unreturned-data`). An expression can read a key no stage
-sets, which a caller may supply.
-
-Conditions are required by default. If any unmet required condition has no
-running child that could satisfy it, the transition is blocked. With
-`required: false`, the runner may pass the condition's identifier in
-`acknowledgedUnmetConditions` to proceed without it.
-
-If the transition isn't blocked, the harness waits when a running child
-could satisfy an unmet required condition or an unmet optional condition
-the runner hasn't acknowledged. It waits for all children of the current
-execution to settle. The runner resumes in the current stage with child
-outcomes as `child-completed` or `child-failed` tool results
-and calls `complete-stage` again. An unmet optional condition still needs
-acknowledgment if the runner wants to proceed without it.
-
-```yaml
-# stages/approved.md
-preconditions:
-  - kind: expression
-    name: approved
-    expression: route == "approve_now" || decision == "approved"
-```
-
 ## Components
 
-A plan defines each action once, by name, under `components` in
-`WORKFLOW.md`. A stage names the ones it runs as effects (`on_begin`,
-`notify`, `on_complete`) and offers as tools (`tools`); a tool is called by
-its component's name. Stages that name the same component run the same
-thing. A child plan's stages name its own components.
+Define each action once under `components` in `WORKFLOW.md`. Use lowercase
+letters and digits with single hyphens or underscores between words. Stages
+can reuse a component by name. Child Agent Plans use their own components.
 
-A component goes in only one of `on_begin`, `notify`, `tools` and
-`on_complete`, whichever stages list it, and a stage's effects list it once.
-To offer an action as a tool and also run it as an effect, or to run it at two
-points, define a component for each.
+Across all stages, list a component in only one of `on_begin`, `notify`,
+`tools` or `on_complete`. To use the same action in
+`tools` and `on_begin`, or at different points in a stage, define separate
+components. List each effect only once per stage.
 
-Tools, entry points and effects share one set of names. An effect runs under
-its stage's name and its place, such as `compute-pi-on-begin-1` for the first
-`on_begin` of `compute-pi`. A tool can't have an entry point's name, and
-neither can have an effect's.
+Tool names and entry point IDs must be distinct and cannot match generated
+effect names such as `compute-pi-on-begin-1` for the first `on_begin` action
+of `compute-pi`.
 
-- `type`: what it is, with its own fields beside it:
-  - `script`, with its `path` (see Scripts);
-  - `request`, with `method`, `url` and `headers` (see Requests);
-  - `email`, with its `path`, `to`, `subject` and optional `attachments`;
-  - `agent`, with the child `skill`: a subagent or a child plan (see Skills, subagents and child plans);
-  - `web`, with a harness-provided `tool` (`search` or `fetch`);
-  - `mcp`, with a `server` and a `tool` (see MCP);
-  - `custom-tool`, with a `tool` the harness knows by name (see Custom tools);
-  - `sleep`, with its `duration` (see Sleep);
-  - `ui-design`, with its `path` and optional `guidance` (see UI designs and emails).
-- `description`: what it does; the runner reads a tool's to decide when to call it.
-- `input`: JSON Schema per input.
-- `output`: on a script, JSON Schema per output (see Scripts).
-- `with`: values bound up front, each a whole input or a field inside an object
-  input. On a tool call, the runner sees and fills in only what's left
-  (partial application). No runner fills in an effect's, so bind every one
-  through `with` (`no-unset-effect-input`).
-  - `startTime.timeZone: ${{ timeZone }}` binds one field of `startTime` and
-    leaves the others to the runner. Go deeper with more dots. Each step has to
-    be under `properties` in the input's schema, so a list's items can't be
-    bound. `with` can't bind an input whose own name has a dot.
-  - `startTime: { … }` binds the whole input, with only the fields it gives.
-    Don't bind an object both ways.
-  - If an effect binds individual fields of an object, bind all of that
-    object's required fields.
-- `name`: what a harness can show people in place of its key, such as `Request approval`. Left out, they see the key. Everything that refers to it uses the key.
-- `returns`: data keys set from `result`. An `agent` component's also says what its caller is told (see Skills, subagents and child plans). A key set to `{ append: … }` adds to a list instead. A script's `result` is its outputs. When a path of `result` isn't there, such as the first item of an empty list, its key is left as it was, the other keys are set, and the runner is told. An expression that computes from a missing value fails the action.
-- `design`: an optional presentation hint (see Message designs).
-- `retry`: total `attempts` and optional `delay` between attempts, after any
-  failure. Left out, an action runs once, except that a script that crashes or
-  runs out of time may run again, up to three times in all. It doesn't when it
-  throws an error of its own, or when another script called it. A script that
-  isn't safe to repeat needs `retry: { attempts: 1 }`.
-- `on_failure` applies after retries. `halt` stops the execution and surfaces
-  the error. `continue` returns the failure to the caller and allows progress.
-  Left out, a failed effect halts and a failed tool call continues.
-  A failed action commits no outputs and satisfies no missing requirement.
-  Export effective policies when harness defaults differ. Preserve reporting
-  preferences in deployment settings.
+| Required `type` | Fields beside `type` |
+| --- | --- |
+| `script` | TypeScript `path`. Declare inputs and outputs to match the file (see Scripts). |
+| `request` | HTTP `url`. See Requests for `method`, `headers` and body options. |
+| `email` | JSX `path`, `to`, `subject` and optional `attachments` (see Forms and emails). |
+| `agent` | `skill` ID for a subagent or child Agent Plan (see Skills, subagents and child plans). |
+| `web` | `tool` is `search` or `fetch` (see Web tools). |
+| `mcp` | `server` and `tool` (see MCP). |
+| `custom-tool` | `tool` supplied by the engine (see Custom tools). |
+| `sleep` | `duration`. Use only in a stage’s `tools` (see Sleep). |
+| `ui-design` | JSX `path` and optional `guidance`. Use only as a form or in `tools` (see Forms and emails). |
 
-Only a stage's `tools` can name a sleep, and only an entry point, a wait or a
-stage's `tools` can name a `ui-design`. Preserve unfamiliar component types
-and fields when editing. A harness must report unsupported features before
-running a plan that requires them.
+### Shared fields
+
+| Field | Value |
+| --- | --- |
+| `name` | Display name such as `Request approval`. Defaults to the component key. Always reference the key. |
+| `description` | Explain what the action does so the runner can decide when to call it. |
+| `input` | Map argument names to JSON Schemas. Omit for `sleep` and `ui-design`. |
+| `output` | Scripts only. Map exported names to JSON Schemas. |
+| `with` | Map argument names to fixed values or expressions. Omit for `sleep`. |
+| `returns` | Map declared data keys to expressions over `result`. Use `{ append: … }` to add to a list. Omit for `email`, `sleep` and `ui-design`. For `agent`, see Returning child data. |
+| `design` | Message template for the runner (see Message designs). |
+| `retry` | Set `attempts` to the total number of tries (integer ≥ 1). Optionally set `delay` to a duration between attempts. |
+| `on_failure` | After retries, `halt` stops the execution and reports the error. `continue` reports failure to the caller and allows progress. Effects default to `halt` and tools to `continue`. |
+
+### Arguments and results
+
+The runner sees and supplies only the arguments left open by `with`.
+For an effect, bind every declared input through `with`
+(`no-unset-effect-input`), including required fields of partially bound objects.
+
+- `startTime.timeZone: ${{ timeZone }}` binds one field and leaves the rest
+  to the runner. Each step in a dotted path must appear in `properties`.
+  You cannot bind list items or an input whose own name contains a dot.
+- `startTime: { … }` binds the whole object with just the fields supplied.
+  Use one binding style per object.
+
+If a direct `result` path is missing, for example the first item of an empty
+list, the engine leaves that data key unchanged, sets the others and tells
+the runner. Computing with a missing value fails the action.
+
+### Retries and durations
+
+Explicit retries apply to any failure. By default an action runs once.
+A script that crashes or times out can run up to three times in total,
+unless another script called it. A script’s own thrown error gets no automatic
+retry. Use `retry: { attempts: 1 }` for scripts unsafe to repeat.
+
+A failed action satisfies no missing requirement and commits no outputs
+except partial child results (see Skills, subagents and child plans).
+
+Write durations as a positive number followed by seconds, minutes, hours,
+days or weeks, singular or plural. The maximum is 30 days unless a field
+specifies a shorter limit.
 
 ```yaml
 # WORKFLOW.md
@@ -375,18 +471,44 @@ and returns `{ url, text }` with the final URL. All fields are strings except
 the results list and its objects. `cache` defaults to `false`. A duration permits
 reuse of a successful result for identical inputs and access scope up to that age.
 
+### Sleep
+
+Use `sleep` when the runner should pause between checks on a slow operation
+and report progress. Use a `timer` trigger to limit how long a stage waits
+for a response.
+Set `duration` to a fixed interval such as `15 minutes` or use `{ max: … }`
+to let the runner choose each time.
+
+The call ends the turn and tells a client runner when the same stage will
+resume. A form response wakes it early. An overdue sleep wakes on restart.
+The harness and client decide whether to resume the runner automatically.
+
+```yaml
+# WORKFLOW.md
+components:
+  check-later:
+    type: sleep
+    duration: { max: 1 hour }
+    description: Waits before checking on the update again.
+---
+# stages/watch.md
+tools: [check-later]
+```
+
 ### Message designs
 
-A component can supply a `design`: a template for what it sends, such as a
-chat message. A screen a person opens is a `ui-design` component instead (see
-UI designs and emails). A design's `type` can be any name, with any fields. A
-harness advertises the types it renders, and keeps the others as written. It
-may include a `name` and a `description` of when to use it. By convention, a
-Slack message is:
+Use `design` for a message template and `ui-design` for a form someone opens.
+Give `design` a `type` of your choice and any fields it needs. Optional `name`
+and `description` identify the template and explain when to use it.
+The harness advertises the types it renders and preserves others unchanged.
 
-| `type` | Fields |
-| --- | --- |
-| `slack_message` | `text`: the message, in standard markdown. `surface`: `message` (the default) or `canvas`. `notes`: what else to know when filling it in |
+By convention, `slack_message` uses `text` for standard Markdown, `surface`
+for `message` (default) or `canvas`, and `notes` for the runner.
+
+The runner receives the template with the tool and fills each `{{placeholder}}`.
+The engine evaluates no expressions here. In `${{amount}}`, the dollar sign
+is literal. A template for an input hidden by `with` has no effect.
+The harness controls presentation.
 
 ```yaml
 components:
@@ -405,138 +527,201 @@ components:
         **{{title}}** starts at {{time}}.
 ```
 
-A harness gives the runner the design along with the tool. The runner writes
-the text itself, with a value in place of each `{{placeholder}}`. A design
-isn't an expression: nothing in it is evaluated, and `${{amount}}` in one is a
-dollar sign and a placeholder. A design is a hint: one for an input the runner
-doesn't see, such as an input bound in `with`, has no effect. The harness
-controls presentation.
+## Expressions
 
-### Configuration
+Write [CEL](https://cel.dev) inside `${{ … }}`. A single expression keeps
+its type. Inside text the engine interpolates the result as a string.
+Write bare CEL in a precondition’s `expression` field.
 
-Put one `configuration.yml` beside the top-level `SKILL.md`. It has two
-sections, both optional: `values` and `harness`. Omit the file if both are empty.
+Quote YAML values containing `: ` or ` #`, as in `'${{ a ? b : c }}'`.
+Inside `{ }`, quote text containing commas, as in
+`{ type: string, description: "The amount, before tax." }`.
 
-```yaml
-values:
-  api_key: "[redacted]"
-  max_retries: 5
-  skills/tally/limit: 10
-harness:
-  some_setting: anything
-```
-
-#### Values
-
-`values` holds constants, secrets and overrides. Use the key names from `data`.
-Prefix a child key with its path, for example `skills/tally/limit`.
-
-For example, a mutable `max_retries` with `default: 3` starts at 5 with
-this file. An execution that supplies 2 starts at 2. Removing the override
-restores 3 for future executions. A configured value remains replaceable
-during execution under the same rules as a default.
-
-Every constant needs a configured value. Remove its declaration and entry
-together. Secret values belong only in configuration.
-
-An editor shows each secret as `"[redacted]"`. Leave that string in place
-to keep the stored secret for the same key, or replace it to change the
-secret. It cannot initialize a new secret. For non-secret keys the string
-is ordinary data. Files with actual credentials must stay private.
-
-#### Harness settings
-
-`harness` holds settings that belong to the harness, not to the format. The
-harness defines their names and what they hold. This format gives them no
-meaning, and nothing in them is evaluated. Prefix a child's setting with its
-path, as in `values`. A setting's own name can't contain `/`.
-
-A tool that edits the files keeps every setting, including ones it doesn't
-know. A harness that can't keep a setting refuses the plan and names the
-setting. Don't put secrets here: an editor shows these settings as they are.
+| Name | Where it is available |
+| --- | --- |
+| `execution.id` | Throughout the execution. |
+| `<key>` or `data.<key>` | A declared data key with a value. Use `data.type` for a reserved CEL word or `data["unit.name"]` for a key with punctuation. For a key named `total`, test presence with `has(data.total)`. |
+| `execution.event` | The event payload in an event entry point’s `returns` or webhook `ignore_when`. |
+| `answers`, `submitValue` | Form entry point or form trigger `returns`. Answers are keyed by question, with `""` for blanks. `submitValue` is the chosen button’s value. |
+| `result` | Action, reply or timer `returns`. |
+| `handoffs.<key>.url` | See Form links for the allowed stages and components. |
+| `inputs.<name>` | An email’s `subject` can read its own inputs from `with` or the runner. |
 
 ### When data is available
 
-A direct reference such as `${{ key }}` requires `key` to be set on every path
-to the point where the reference is evaluated. This applies to `with`, an
-email's `to` and `subject`, a request's headers, and form bindings,
-including when the reference appears inside text. A component's references are checked where each stage runs it.
-The validator names this rule `no-unset-data`. A harness may show a break as
-a warning where it only reads a plan, so that its author can open and fix it.
+A direct reference such as `${{ key }}` must have a value on every route
+to each use (`no-unset-data`). This includes references inside text in `with`,
+email recipients and subjects, request headers and form bindings. The validator
+checks a reused component at each call site.
 
-- A constant or a key with a default is set at the start. Use a null default
-  when a key may otherwise stay unset.
-- At stage entry, keys guaranteed by all incoming entry mappings or earlier stages and by required
-  `child_output` preconditions are available. Each `on_begin` effect can
-  also read keys returned by earlier effects in that list.
-- Triggers arm after `on_begin`. Notifiers run before the runner's turn.
-- During the turn and in `on_complete`, count the stage's `collects` and
-  only the keys every trigger returns. Collect a key before calling a tool
-  that reads it.
+- Constants and keys with defaults start with values. At stage entry, count
+  keys guaranteed by every incoming route and required `child_output`
+  preconditions. Each `on_begin` action can also read earlier results in that list.
+- Triggers open after `on_begin`. Notifications precede the runner’s turn.
+- For the turn and `on_complete`, the validator also counts `collects` and
+  keys returned by **every** trigger. Collect a value before calling a tool
+  that needs it.
 
-This check covers the order things run in, not whether they succeed: an
-effect's `returns` count whatever its `on_failure` says. At runtime,
-`collects` is the contract: a stage can't finish while one of its keys is
-missing. Collect what later stages rely on.
+The check assumes effects succeed regardless of `on_failure`. Use `collects`
+to enforce availability at runtime before leaving a stage. Neither tool calls
+nor `required_inputs` guarantee a value. For a nonblocking child, require a
+precondition that guarantees the key. The check skips compound expressions
+such as `${{ a ? b : c }}`.
 
-Tool returns give no guarantee, since the runner may not call the tool.
-Nonblocking child returns count when a required precondition guarantees the
-key. An entry point's `required_inputs` also gives no guarantee. Compound expressions such as
-`${{ a ? b : c }}` are outside the direct-reference check.
+### CEL extensions
+
+JSON numbers become decimals. Arithmetic operators `+ - * / %` accept mixed
+integers and decimals, so `count * 10` works. These extensions also apply
+in preconditions.
+
+| Expression | Gives |
+| --- | --- |
+| `sum(list)` | The total of a list of numbers, 0 when it's empty |
+| `avg(list)`, `min(list)`, `max(list)` | The average, lowest or highest of a list of numbers, `null` when it's empty |
+| `keys(map)` | The map's keys, as a list |
+| `list.slice(from)`, `list.slice(from, to)` | The items from one index up to, but not including, another. A negative index counts from the end. Text has it too |
+| `text.includes(part)`, `list.includes(item)` | Whether it's there |
+| `text.toLowerCase()`, `text.toUpperCase()` | The text in that case |
+| `list.some(x, test)`, `list.every(x, test)` | The same as CEL's `exists` and `all` |
+| `list.find(x, test)` | The first item that passes, or `null` |
+| `{name: value}` | A map whose key is the text `name`, as `{"name": value}` is. A variable that the expression itself declares, like `x` in `list.map(x, {x: 1})`, is read instead |
+
+A field present on only some list items reads as `null` on the others,
+including nested lookups such as `events.map(e, e.place.city)`. A field
+missing from every item is an error. So is a missing field on an individual
+value such as `events[1].place`.
+
+## Forms and emails
+
+Set `path` to a JSX file. The harness defines the tags available in forms,
+`render-ui` source and email bodies. A component supplies data to its JSX
+through `with`.
+
+### Forms
+
+Include questions and at least one submit button. Choose how to open the form.
+
+| Where to name the `ui-design` | How to use the answers |
+| --- | --- |
+| Entry point or trigger `form` | Put `returns` on the entry point or trigger. Read `answers` and `submitValue` there. |
+| Stage `tools` | The runner calls `render-ui` and saves answers with `collect-data`. Omit forms already shown by this stage’s `waits_for` or an entry point leading to it. |
+
+The harness decides how to present submissions to the runner. The runner
+interprets them using the form and stage instructions.
+
+Forms appear as written by default. To adapt a form before display, use
+`guidance` to say what the agent should add, fill in or reword. Omit `with`
+when using `guidance`. Only stage waits and tools apply guidance. For a
+tool, the runner passes the adapted form as `source`. To vary guidance by
+stage, define components with the same `path`.
+
+```yaml
+# WORKFLOW.md
+components:
+  approve-expense:
+    type: ui-design
+    path: ui/approve-expense.tsx
+    with:
+      amount: ${{ amount }}
+  daily-check-in:
+    type: ui-design
+    path: ui/daily-check-in.tsx
+    guidance: |
+      Above the questions, show what they planned yesterday. Keep every
+      question as it is.
+---
+# stages/check-in.md
+waits_for:
+  any_of:
+    check_in: { form: daily-check-in }
+```
+
+### Emails
+
+Set `to` to one address or expression, or a nonempty list of them.
+Set `subject` to text that can include data or `${{ inputs.<name> }}`.
+Set `attachments` to a file handle, an `https:` URL or a list of either.
+Omit it to let the runner add attachments when calling the component.
+
+## Channels
+
+Give each channel an ID under `channels` in `WORKFLOW.md` and a required
+`description` of who needs to see or act on the work. List channel IDs
+in a stage’s `channels` to guide the engine’s choice of view. Omit the field
+for everyone with access or use `[]` for an unattended stage. Without channel
+declarations, use a shared view and warn about undeclared IDs. Channels grant
+no access and impose no delivery, filtering or rendering requirements.
 
 ## Skills, subagents and child plans
 
-Each named skill is a standard Agent Skill at `skills/<name>/SKILL.md`.
-Its `name` matches its folder. In `WORKFLOW.md`, each skill declaration
-requires a `path` to its `SKILL.md`. Optional `how_it_runs` describes timing
-without scheduling anything.
+Declare each skill by ID under `skills` in `WORKFLOW.md`. Set `path` to
+`skills/<name>/SKILL.md`. Match the skill’s `name` to its folder. Optional
+`how_it_runs` describes timing without scheduling anything.
 
-A skill whose `SKILL.md` sets `metadata.workflow: WORKFLOW.md` is also a
-plan of its own, a child: its folder, `skills/<name>/`, holds a `WORKFLOW.md` beside the
-skill and has the same layout as the top plan's.
+### Choosing how to run a skill
 
-A skill runs in one of three ways:
+- **In the current conversation**, list the skill ID in the stage’s `skills`.
+  The runner uses the current execution’s data and the stage’s tools.
+- **In a new conversation**, use an `agent` component. Set `skill` to the
+  declared ID. The child’s `SKILL.md` must set `metadata.workflow` to
+  `WORKFLOW.md`. Give the child the same folder layout as its parent.
 
-- **In a stage.** A stage lists skill IDs in `skills`, in display order. The
-  runner follows the skill in the execution's own conversation, with the
-  stage's tools and the execution's data.
-- **As a subagent.** When the child's `WORKFLOW.md` has no stages, an `agent`
-  component naming the skill starts a subagent: a runner in a new conversation
-  that follows the skill, with every one of the child's components as a tool.
-  Its `data` is what it's given and what it hands back, and its `model` is the
-  one its runner should use. It can't complete until it has set every key the
-  calling component's `returns` lists or reads from `result`; give a key it may leave
-  unset a `default`, such as `null`. It has no entry points. It can
-  call its tools as often as it needs, and ends with `complete-stage`, but it
-  can't pause, since its caller is waiting for it: it doesn't get `render-ui`,
-  can't sleep, and starts only subagents, which it waits for.
-- **As a child plan.** When the child's `WORKFLOW.md` has stages, the
-  component starts it at the first invoked entry point it lists. The child has
-  its own data, components, stages and assets, and can wait on people.
+A child **without stages** runs as a subagent. Omit `entry_points`. The runner
+uses the child’s `model` preference and can call any of its components as
+tools as often as needed. It ends with `complete-stage` once every key the caller’s
+`returns` lists or reads from `result` has a value. Give keys that
+may remain unset a `default` such as `null`. A subagent cannot pause, use
+`render-ui` or sleep. It can start only other subagents and must wait for them.
 
-An `agent` component names the skill by key in `skill`. The component's
-inputs and `with` values become the child's initial data.
+A child **with stages** runs as a child Agent Plan. Define at least one
+entry point without `form` or `event`. The engine uses the first such entry
+point in declaration order. The child has its own data,
+components, stages and assets and can wait for people.
 
-- As a tool, each call starts one execution. Calling it once per person fans out, and the calls run in parallel.
-- By default (`blocking: true`) the call waits for completion or timeout, and mapped results are available in the same stage. With `blocking: false` the parent continues immediately; that's how a tool fans out.
-- At `timeout`, request cancellation, merge available mapped partial results once, close the join and report the timeout. Don't wait for cancellation or accept late writes, even if cancellation fails. External effects remain and required preconditions still apply.
-- A child plan that fails, is stopped or times out still hands back the data it had set: each entry of `returns` whose keys of `result` it had all set runs. The others, and entries that read nothing from `result`, are skipped. This is the exception to failed actions committing no outputs. The parent is told that it failed.
-- When a child finishes, its `returns` run with the child's data as `result`. Use `append` to collect one entry per child.
-- `returns` says what the caller gets back when the child finishes, for both kinds of child. List keys to tell the caller those values, or use `"*"` for every value the child set. Use a map to also save values in the caller's data. A list can mix all three. Without `returns`, the caller is told only that the child finished.
+### Calling a child
 
-  | `returns` | Saved in the caller's data | Told to the caller |
-  | --- | --- | --- |
-  | `{ summary: "${{ result.summary }}" }` | what the map reads | the same |
-  | `[passed, reason]`: keys of the child's data | nothing | those keys |
-  | `"*"`, with its quotes | nothing | every value the child set |
-  | `["*", { summary: "${{ result.summary }}" }]` | what the map reads | every value the child set |
+The component’s `input` arguments and `with` values initialize the child’s
+data. Declare each passed key in the child’s `data` and cover every key in
+the selected entry point’s `required_inputs`.
+Each tool call or automatic invocation starts one execution.
 
-  A child's secret is never told, and a list can't name one (`no-secret-in-returns`). Every value the child set means those that differ from what it was given and from their defaults. When a stage effect starts a subagent, no runner called it, so don't count on the stage's runner being told: map whatever the stage needs. Other components' runners see the whole result, so their `returns` is only a map.
-- Two child plans on one stage can't set the same key unless both `append` to it (`no-conflicting-returns`).
-- A later stage can use preconditions to wait for child results, naming the component in `from`.
-- An effect can start one too, once each time it runs.
+| Field on the `agent` component | Effect |
+| --- | --- |
+| `blocking` | Defaults to `true`. Wait for completion or timeout to use results in the same stage. Set to `false` to continue immediately and start parallel executions, one call per person. |
+| `timeout` | Optional duration. On timeout the engine requests cancellation, merges available results once and reports the timeout. It stops waiting and ignores late writes even if cancellation fails. External effects remain and preconditions still apply. |
+| `returns` | Read the finished child’s data as `result`. Use `append` for one entry per child. Two child Agent Plans in a stage can write the same key only if both append (`no-conflicting-returns`). |
 
-A subagent, called and waited for:
+A later stage can wait for results with a `child_output` precondition whose
+`from` names the component. If a child Agent Plan fails, stops or times out,
+the engine tells the parent and applies only mappings that read at least one
+`result` key and have every key they read. This preserves partial results.
+
+### Returning child data
+
+For both kinds of child, `returns` controls what the caller learns and what
+the engine saves in the caller’s data. Omit it to report only completion.
+Use a mapping to save values, or a nonempty list to combine keys, mappings
+and the quoted wildcard `"*"`.
+
+| `returns` | Saved in the caller’s data | Reported to the caller |
+| --- | --- | --- |
+| `{ summary: "${{ result.summary }}" }` | The mapped summary | The summary |
+| `[passed, reason]` | Nothing | The two named values |
+| `"*"` | Nothing | Every value the child set |
+| `["*", { summary: "${{ result.summary }}" }]` | The mapped summary | Every value the child set |
+
+The wildcard includes values that differ from both the initial inputs and
+their defaults. The engine never reports secrets. A list cannot name a
+secret (`no-secret-in-returns`).
+
+When a stage effect starts a subagent, map any values the stage needs.
+The stage’s runner did not call the subagent and may never see its response.
+For other component types the runner sees the whole result and `returns`
+accepts only a mapping.
+
+### Examples
+
+The caller waits for this subagent.
 
 ```yaml
 # skills/summarize-thread/WORKFLOW.md: no stages, so a subagent
@@ -561,7 +746,8 @@ components:
       summary: ${{ result.summary }}
 ```
 
-A child plan per attendee, joined by a precondition:
+Here the runner starts one child Agent Plan per attendee. The next stage
+checks the response count with an optional precondition.
 
 ```yaml
 # WORKFLOW.md
@@ -592,160 +778,23 @@ preconditions:
     required: false
 ```
 
-## Lifecycle
-
-1. **Begin** by running `on_begin`, arming all alternatives together, then dispatching `notify` once.
-2. **Wait** if there are triggers. The first accepted event wins. Commit only its `returns`, expose its key and payload to the runner and close all alternatives. Late responses cannot start another execution. A timer resumes the stage without completing it and closes only itself: until the stage completes, a response to another alternative still reaches the runner.
-3. **Continue:** the runner takes a turn with the stage's tools and the three every stage has (see The runner's tools), and ends every stage with `complete-stage`. `complete-stage` is refused, before `on_complete` runs, when the chosen stage can't follow this one, or when `collects` lacks something that no `on_complete` component can set.
-4. **Complete:** run `on_complete`, then check that everything in `collects` is set and that the next stage's preconditions hold. If so, close the stage's handoffs, then begin the next stage, or finish the execution and hand its data to the parent. If not, the execution stays on the stage and the runner is told why. When it calls `complete-stage` again, the `on_complete` components that succeeded don't run again, and the ones that failed do.
-
-A harness saves state after every step and resumes running executions when it
-restarts. Effects can run again after a crash, so they must be safe to repeat.
-
-A schedule starts executions while the harness is running. A harness that
-wasn't running when a schedule came due, once or several times, starts one
-execution when it next runs, for the latest time it missed. Skip occurrences before activation or while disabled.
-
-A model runner keeps one conversation per execution, across its stages, and
-each turn continues it.
-
-### The runner's tools
-
-Every turn has these beside the stage's own `tools`, which can't take their
-names, or `write-file`, `fail-execution`, `show-artifact` or
-`sleep-until-sub-workflows-complete`, which a harness can add:
-
-| Tool | What it does |
-| --- | --- |
-| `collect-data` | Sets data keys. It can't set a constant (`constant: true`) or a secret, and replaces a value already collected only with `overwrite: true` |
-| `complete-stage` | Ends the stage. With a `next` list, it takes the `next` stage the runner chose; it takes `acknowledgedUnmetConditions` to enter a stage whose optional preconditions are unmet |
-| `render-ui` | Shows a person a form: a `ui-design` the stage's `tools` list, by its name as `design`, or one the runner writes, as one `<Form>` `source` (see UI designs and emails). It opens as a handoff, and the runner continues once it's answered, with the answer as the call's result |
-| `read-file` | Reads or queries a resource by its URI: the resource as it is, what a CEL expression over it gives, or the result rows of a SQL SELECT over it. A harness lists the URIs it offers in the tool's description |
-
-### Sleep
-
-A stage's tools can include a sleep: the runner calls it to end its turn and
-gets the stage again later to check on something slow, like a job it started,
-and report as it goes. `sleep` is a
-duration such as `15 minutes`, or `{ max: … }` to let the runner pick each
-time, up to 30 days; units run from `second` to `week`. The execution waits
-until then; a form answered during the sleep wakes the stage early. A sleep
-that came due while the harness wasn't running wakes when it next runs.
-The sleep's result tells a client runner when the stage comes back. Whether the
-runner resumes automatically depends on the harness and the client.
-
-```yaml
-# WORKFLOW.md
-components:
-  check-later:
-    type: sleep
-    duration: { max: 1 hour }
-    description: Waits before checking on the update again.
----
-# stages/watch.md
-tools: [check-later]
-```
-
-## Expressions
-
-- `${{ cel }}`, using [CEL](https://cel.dev).
-- A value that is one expression keeps its type; expressions inside text are interpolated.
-- Quote a YAML value whose expression has `: ` (a ternary or a map) or ` #`: `'${{ a ? b : c }}'`. In `{ }`, quote any text with a comma: `{ type: string, description: "The amount, before tax." }`.
-- In scope:
-  - every data key, as `total` or `data.total`, plus `execution.id`. `data` reads a key whose name CEL keeps for itself (`data.type`) or that isn't a plain word (`data["unit.name"]`), and tells whether one is set: `has(data.total)`;
-  - `answers` (every question, `""` when blank) and `submitValue` in entry and trigger form `returns`;
-  - `result` in action, reply and timer `returns`;
-  - `handoffs.<key>.url` in `notify`, `tools` and `on_complete`, and in later
-    stages' `on_begin`. Effects require the form on every route. A `ui-design`
-    cannot read the link (see Handoffs and audiences);
-  - in a request's header text, the data;
-  - `inputs.<name>` in an email's `subject`: one of the email's own inputs, bound in `with` or written by the runner.
-- Data is JSON, whose numbers are decimals in CEL. `+ - * / %` take a whole number and a decimal together, so `count * 10` works.
-
-A harness evaluates standard CEL plus the following, in preconditions as well as
-in `${{ }}`:
-
-| Expression | Gives |
-| --- | --- |
-| `sum(list)` | The total of a list of numbers, 0 when it's empty |
-| `avg(list)`, `min(list)`, `max(list)` | The average, lowest or highest of a list of numbers, `null` when it's empty |
-| `keys(map)` | The map's keys, as a list |
-| `list.slice(from)`, `list.slice(from, to)` | The items from one index up to, but not including, another. A negative index counts from the end. Text has it too |
-| `text.includes(part)`, `list.includes(item)` | Whether it's there |
-| `text.toLowerCase()`, `text.toUpperCase()` | The text in that case |
-| `list.some(x, test)`, `list.every(x, test)` | The same as CEL's `exists` and `all` |
-| `list.find(x, test)` | The first item that passes, or `null` |
-| `{name: value}` | A map whose key is the text `name`, as `{"name": value}` is. A variable that the expression itself declares, like `x` in `list.map(x, {x: 1})`, is read instead |
-
-A key that only some of a list's items have reads as `null` for the rest, and so
-does anything read through it: `events.map(e, e.place.city)`. A key that no item
-has is an error, and so is one missing from a single value, such as
-`events[1].place`.
-
-## UI designs and emails
-
-A `ui-design` component's `path` and an `email` component's `path` are each a JSX
-file the harness draws, as is `render-ui`'s source: a UI design as a screen a
-person opens, an email as a message body. Which tags they may use is up to the harness.
-This format fixes only what a plan passes in and reads back:
-
-- A source is given its component's `with` values as its data.
-- An entry point or a wait shows a UI design as its `form`, which someone
-  submits. It asks questions and offers one or more submit buttons. The runner
-  interprets a submission in the context of the form and the stage's
-  guidance, and the harness can choose how to present it to the runner. In a
-  declarative form's `returns`, which go on the entry point or the wait that
-  shows it, expressions can look up answers by question, and the chosen
-  button's value is available as `submitValue`.
-- A UI design is shown exactly as written, unless its component has `guidance`. Then
-  an agent tailors it to the execution before someone sees it, following the
-  guidance: what to add, fill in or reword. A UI design has `with` or `guidance`,
-  not both, and one with `guidance` needs a stage that waits for it or lists it
-  in `tools`: an entry point always shows one as written. For different
-  guidance on two stages, define two components with the same `path`.
-- A stage's `tools` can list UI designs for the runner to open when its guidance
-  calls for one: a review partway through its work, or one of several
-  follow-ups. The runner opens one with `render-ui`. One with `guidance` it
-  tailors itself, passing the result as `source`. It sets data from the
-  answers with `collect-data`. A stage's `tools` can't list one that its
-  `waits_for`, or an entry point that leads to it, already shows.
-- An email's `to` accepts one address or expression, or a nonempty list of them. Its
-  `subject` can read the values its source is given, as `${{ inputs.<name> }}`.
-- An email's optional `attachments` are the files sent with it, as file handles or
-  `https:` URLs.
-
-```yaml
-# WORKFLOW.md
-components:
-  approve-expense:
-    type: ui-design
-    path: ui/approve-expense.tsx
-    with:
-      amount: ${{ amount }}
-  daily-check-in:
-    type: ui-design
-    path: ui/daily-check-in.tsx
-    guidance: |
-      Above the questions, show what they planned yesterday. Keep every
-      question as it is.
----
-# stages/check-in.md
-waits_for:
-  any_of:
-    check_in: { form: daily-check-in }
-```
-
 ## Scripts
 
-A script is TypeScript run as top-level code, with no function to export. Its
-component lists what it takes and gives, each as a JSON Schema: every input
-under `input` and every output under `output`. The script declares the same
-ones with their TypeScript types, so that an editor can check its code:
+Set `path` to a TypeScript file. Write top-level code without an exported
+entry function. Declare the same names and types in both files.
 
-- Each input is a `declare const`. The harness sets it, already checked
-  against its schema, from `with` or the runner.
-- Each output is an exported top-level variable. The action's `result` is
-  those variables, and one the script doesn't set fails the action.
+| In the `script` component | In TypeScript |
+| --- | --- |
+| `input` maps each input to a JSON Schema. | Declare each with `declare const`. The engine validates the value from `with` or the runner before supplying it. |
+| `output` maps each output to a JSON Schema. | Export a top-level variable for each output. These variables form `result`. An unset output fails the action. |
+
+The engine rejects mismatched names or types when loading the Agent Plan.
+Use `string`, `number`, `boolean`, `null`, `unknown`, literals, arrays,
+`Record<string, …>`, object types or unions of these. Map integers to `number`
+and `{}` to `unknown`. Mark properties outside `required` as optional (`?`).
+Keep descriptions and constraints such as `minimum`, `format` and
+`additionalProperties: false` in the schema. When the shape cannot be inferred
+from a schema such as `allOf` or `$ref`, any supported type is acceptable.
 
 ```yaml
 # WORKFLOW.md
@@ -768,49 +817,41 @@ declare const groupSize: number;
 export const piDigits: string = computePi(digits, groupSize);
 ```
 
-A plan doesn't load when one side lists an input or output that the other
-doesn't, or when a type isn't the one the schema implies. The types are
-`string`, `number`, `boolean`, `null`, `unknown`, literals, arrays,
-`Record<string, …>`, object types and unions of them. An integer is a `number`,
-`{}` is `unknown`, and a property that isn't in `required` is optional (`?`).
-Descriptions, and rules a type can't say such as `minimum`, `format` or
-`additionalProperties: false`, are only in the schema. Where a type can't say
-the schema's shape, as with `allOf` or `$ref`, any of these types will do.
+### Calling tools
 
-A script calls only its declared `tools` with `await tools.call(name, input)`.
-This list is independent of runner access. It can include components,
-`collect-data` (`{ data: [{ key, value }], overwrite? }`) and
-`complete-stage` (`{ nextStageStableId }`, null to end the execution). A script
-tool answers `{ success, message, output }`. A script reads and writes files and
-memory tables through `files` and `memory`, below. It can also list `read-file`
-and `write-file`, but what those take and return there is up to the harness, so
-such a script may not run on another.
+List the script’s permissions in its own `tools`, independently of the
+runner’s tools. List component names (except forms) or the built-in tools
+below. Use `await tools.call(name, input)` with logical component
+and stage IDs. The engine resolves them. A script called as a tool returns
+`{ success, message, output }`. Failed calls throw.
 
-- `collect-data` checks each key on its own: declared, not a constant or a
-  secret, fitting its schema, and not collected already unless `overwrite`
-  is set, the value is the same, or it replaces the key's default. It saves
-  the keys that pass and answers with their names in `savedKeys` and the
-  others' `errors`.
-- `complete-stage` returns `{ success: false, error }` when the stage can't
-  complete that way: a form still open, or a next stage it can't take.
-  Otherwise the script ends there, with the outputs it has set. Once the
-  action ends and its outputs are saved, the stage completes as it does for
-  the runner (see Lifecycle), and, for a script in `on_begin`, only if nothing
-  in `on_begin` failed. If not, the runner
-  gets the stage back with the reason.
-- A call that fails throws, and so does a `collect-data` that saves
-  nothing.
+- `collect-data` takes `{ data: [{ key, value }], overwrite? }`. Each key must
+  be declared, mutable and non-secret. Its value must match its schema.
+  To replace an existing value, set `overwrite` unless the value is unchanged
+  or replaces a default. The call saves valid entries, returns `savedKeys`
+  and `errors` and throws if it saves nothing.
+- `complete-stage` takes `{ nextStageStableId }`. Use `null` for the ID to end
+  the execution. An open form or invalid destination returns
+  `{ success: false, error }`. Success ends the script immediately with the
+  outputs set so far. After saving outputs, the engine follows the usual
+  completion checks (see Lifecycle). For a script in `on_begin`, all actions
+  in that list must succeed. If completion fails the runner gets the stage
+  back with the reason.
+- `read-file` and `write-file` have harness-specific inputs and results.
+  Use `files` for portable file access and `memory` for tables (see Memory).
 
-Use logical stage and component IDs in scripts. The harness resolves them.
-`dependencies` maps the npm packages it imports to versions, as `package.json`
-does; a harness may refuse a version that isn't from the npm registry, such as
-a URL or a git repo. `system_packages` lists the command-line tools it runs, by
-package name, like `[ffmpeg]`; a harness refuses one it can't provide.
-`timeout` bounds runtime, in whole minutes up to 30.
+### Environment
 
-`globals` lists what else a script uses that its harness defines, such as a web
-browser. The format doesn't say what a global offers. The script declares the
-parts it needs, with their types:
+| Optional field | Value |
+| --- | --- |
+| `dependencies` | Map npm package names to versions as in `package.json`. The harness may reject versions outside the npm registry, including URLs and Git repositories. |
+| `network` | List the domains this sandboxed script can reach. Defaults to no network access (see Sandbox). |
+| `system_packages` | List command-line packages such as `[ffmpeg]`. The harness refuses packages it cannot provide. |
+| `timeout` | Duration in whole minutes up to 30. |
+| `globals` | List additional globals the harness must provide. Declare the parts you need with their types. |
+
+The harness rejects missing or incompatible globals. Without a declaration
+the script gets the harness’s own type and may fail on other harnesses.
 
 ```yaml
 components:
@@ -835,15 +876,16 @@ await browser.navigate("https://example.com");
 export const headline: string = await browser.getText("h1");
 ```
 
-The format defines three globals itself, which `globals` doesn't list: `data` and
-`files`, below, and `memory` (see Memory). A harness provides them as defined, and can add
-to them. A script that uses such an addition declares it with
-`declare const memory: Memory & { search(text: string): Promise<unknown[]> };`.
-An input with the name of one hides it.
+### Built-in globals
 
-Give a script its values with `with` and save its results with `returns`: then
-`WORKFLOW.md` shows what it reads and sets. `data` is for the rest, such as a
-large value only some runs need, or progress to save before the script ends:
+Omit `tools`, `data`, `files` and `memory` from `globals`. Inputs can hide
+built-in globals. An input cannot share a name with a listed global.
+A harness can extend these interfaces. Declare extensions you use, as in
+`declare const memory: Memory & { search(text: string): Promise<unknown[]> };`.
+
+Prefer `with` and `returns` so `WORKFLOW.md` shows the script’s inputs and
+outputs. Use `data` to read large values only when needed or save progress
+before the script finishes.
 
 ```ts
 interface Data {
@@ -854,9 +896,8 @@ interface Data {
 }
 ```
 
-`DataValues` has the type of each key under `data`, and `SettableDataValues` of
-each one that isn't a constant. Neither has the secrets, which a script gets as
-inputs.
+`DataValues` gives each data key’s type. `SettableDataValues` excludes
+constants. Neither includes secrets. Supply those as inputs.
 
 ```ts
 const orders = await data.get("orders");
@@ -866,14 +907,12 @@ for (const [index, order] of orders.entries()) {
 }
 ```
 
-Write each key out, in a direct call as here, so that a plan can be checked
-without running it. A key the script reads must be set on every route to the
-stage, or have a default, as for `${{ orders }}`. Setting a key here
-doesn't count as setting it for a later stage, since the script may not get to
-that line. Use `returns` for that, or list the key in the stage's `collects`.
+Call `data.get` and `data.set` directly with literal keys so the validator
+can check them. Each key you read needs a value on every route to the stage
+or a default. A script might never reach a write. Use `returns` or list the
+key in `collects` to guarantee it for later stages.
 
-`files` reads and saves files. A key with `as_file: true` holds a handle, not the
-file itself:
+A key with `as_file: true` holds a file handle. Pass it unchanged to `files`.
 
 ```ts
 /** A reference to a stored file, which is what an `as_file` key holds. Pass it to `files.read` for the contents. Its format depends on the harness, so don't parse it. */
@@ -885,9 +924,8 @@ interface Files {
 }
 ```
 
-`File` is the standard one, with a `name`, a `type` and its bytes, which `read`
-gives as they were stored. Here `invoice` is an input, and `returns` sets an
-`as_file` key from `summary`:
+`files.read` returns a standard `File` with its original name, type and bytes.
+Here `invoice` is an input. Map `summary` to an `as_file` key in `returns`.
 
 ```ts
 declare const invoice: string;
@@ -899,19 +937,21 @@ export const summary: string = await files.save(
 );
 ```
 
-Pass a handle on as it is. Both calls throw when they can't do it, such as for a
-file over the harness's size limit. A harness that can't store files refuses an
-`as_file` key and a script that uses `files`.
+Both calls throw on failure, including files over the harness’s size limit.
+A harness without storage rejects `as_file` keys and scripts that use `files`.
 
-A harness refuses a global it doesn't provide, and one that doesn't fit what the
-script declares. A script that declares nothing for a global gets the harness's
-own, and may not run on another.
+### Sandbox
 
-A harness sandboxes scripts. A script reads only its plan's folder and a
-temp folder, writes only the temp folder, gets none of the harness's
-environment and no credentials, and reaches only the domains its component
-lists under `network`, none by default. A service that needs a credential
-is called with a request or an MCP tool.
+By default scripts can read the Agent Plan’s folder and a temporary folder.
+They can write only to the temporary folder. They inherit no environment
+variables or credentials from the harness. Use a request or MCP tool
+for a service that needs credentials.
+
+Set `network` on each script component. List domains without a scheme, port
+or path. In this example, `*.example.org` covers subdomains but excludes
+`example.org` itself. Use `"*"` for all domains only when you cannot
+identify them in advance. The harness rejects lists it cannot support and
+must say if it does not enforce them.
 
 ```yaml
 components:
@@ -923,17 +963,11 @@ components:
       rates: { type: object }
 ```
 
-Each entry is a domain without a scheme, port or path. `*.example.org` covers
-its subdomains but not `example.org` itself, and `"*"` alone covers every
-domain. List the domains a script needs; use `"*"` only when they aren't known
-ahead of time. A harness refuses a list it can't support, and says so if it
-doesn't hold scripts to it.
-
-`unsandboxed: true` on a script runs it on the user's computer as
-them instead: their files, network and command-line tools, with their home
-folder but not the harness's keys. Use it for work only the user's own
-machine can do, like starting a coding agent in a repo. A harness should show
-the user which actions run this way.
+Use `unsandboxed: true` only for work that requires the user’s computer,
+such as starting a coding agent in a repository. The script runs as that
+user with access to their files, home folder, network and command-line
+tools. The harness keeps its keys private and should identify these actions
+to the user.
 
 ```yaml
 components:
@@ -945,55 +979,46 @@ components:
 
 ## Credentials
 
-A plan doesn't hold credentials, or say how they're set up: whose
-account to use differs for each person who runs it. A request's header
-names one as `{ connection: <name> }`, and the harness supplies it. When no
-connection fits, the header can read a data key declared `secret: true`, as in
-`Bearer ${{ webhookToken }}`. A header's fixed text is part of the plan, for
-anyone who can read it, so it never holds a secret. How a
-harness is given credentials, and where it lets each be sent, is the
-harness's own configuration, outside this format. Keep shared binding names intact. Account identity, endpoints, transport,
-credentials, memory rows, activation and in-flight state stay outside the folder.
-Allow editing without configured bindings.
-Preserve unsupported events, designs and other features, explain limitations
-and block activation until required capabilities and bindings are available.
-Reject a lossy save with the file and field path.
+Use `{ connection: <name> }` for a request header that needs a credential.
+The harness selects the account, supplies the credential and controls where
+it can be sent. If no connection fits, reference a `secret: true` data key
+as in `Bearer ${{ webhookToken }}`. Anyone with the files can read fixed
+header text. Never put credentials there.
 
 ## Requests
 
-A `request` component sends an HTTP request:
+Set `type` to `request` and supply an HTTP or HTTPS `url`. The engine returns
+`{ status, headers, body }` as `result`, parsing JSON bodies. A status outside
+2xx fails the action.
 
-- `method`: `GET`, `POST` (the default), `PUT`, `PATCH` or `DELETE`.
-- `url`: where to send it. A `:name` at the start of a path segment is
-  filled from the input or `with` of that name; what follows it, like
-  `:batchUpdate` in `/:id:batchUpdate`, stays as written. A query parameter's
-  whole value can be a `:name` too, as in `?assignee=:assigneeGid`. A name
-  holds letters, digits, `_` and `-`, and starts with a letter or `_`.
-- `headers`: text, which may hold `${{ }}` expressions, or a credential the
-  harness supplies (see Credentials).
-- `destination` optionally selects the URL origin from a named `input`. Require
-  an exact match in `origins` (HTTPS only). Keep the path and query from `url`.
-  Exclude the selector from the body and query.
-- `body_schema` validates body fields.
-- `body_type`: `json` (the default) or `multipart`, which sends the body as a
-  form with a part for each input. `files` lists the inputs sent as files, each a
-  file handle or a list of them.
-- `response_type` is a JSON Schema hint. Only `response_schema` enforces
-  validation of the response body before mappings run.
+| Optional field | Value |
+| --- | --- |
+| `method` | `GET`, `POST` (default), `PUT`, `PATCH` or `DELETE`. |
+| `headers` | Map names to text with optional expressions or to connections (see Credentials). |
+| `destination` | To choose a server at execution time, set `input` to the selector’s name and `origins` to a nonempty list of permitted HTTPS addresses with optional ports and no path or query. Require an exact match. Keep the path and query from `url` and exclude the selector from the body and query. |
+| `body_schema` | JSON Schema for validating body fields. |
+| `body_type` | `json` (default) or `multipart` for one form part per body input. |
+| `files` | Nonempty list of multipart inputs to send as files. Each supplies a file handle or a list of handles. |
+| `response_type` | JSON Schema hint for the expected response. |
+| `response_schema` | JSON Schema the response body must match before `returns` runs. |
 
-Every value a `:name` takes is URL-encoded. A path input needs a value, which
-can fill only its own segment of the path. The action fails if the value would
-change the rest of the path. For example, with `/projects/:id/tasks`, an `id` of
-`..` would send the request to `/tasks`, so the action fails.
+### Routing inputs
 
-A query parameter is left out when its input is null or has no value, and
-repeated for each item of a list. So the runner may leave out an input that the
-URL names only in its query.
+Use `:name` for an argument from `input` or `with`. Start the name with a
+letter or `_` and use letters, digits, `_` and `-`. The engine URL-encodes
+each substitution.
 
-Inputs the URL doesn't name go in the body, as JSON by default. A `GET` or `DELETE` has no
-body, so its URL names every input. When a request has a JSON body but no
-`body_schema`, and no `input` for the body, the runner may put any fields in it. `result` is `{ status, headers, body }`,
-with the body parsed when it's JSON. A response outside 2xx fails the action.
+- **Path**. Start a segment with the placeholder. A suffix such as
+  `:batchUpdate` in `/:id:batchUpdate` stays literal. Supply a value for
+  every path placeholder. Values that change the rest of the path fail the
+  action. For example, `..` as `id` in `/projects/:id/tasks` would send the
+  request to `/tasks`.
+- **Query**. Use a placeholder as the entire parameter value, as in
+  `?assignee=:assigneeGid`. The engine omits missing or null parameters and
+  repeats a parameter for each item in a list.
+- **Body**. Remaining inputs go in the body. For `GET` and `DELETE`, account
+  for every input in the URL because there is no body. For JSON without
+  `body_schema` or declared body inputs, the runner may supply arbitrary fields.
 
 ```yaml
 components:
@@ -1015,23 +1040,30 @@ components:
 
 ## MCP
 
-A plan lists the MCP servers it expects under `mcp_servers` in
-`WORKFLOW.md`, by name: each one's `url`, which names the service, and a
-`description`. It says which service, not how to reach it or whose account
-to use: a harness may call the server itself with the user's credentials,
-or a host may reach it through a connector its user already signed in to.
-A child plan uses its own servers and the top plan's. For work that
-needs the user's computer, use an unsandboxed script.
+Declare servers under `mcp_servers` in `WORKFLOW.md`. Use lowercase letters
+and digits with single hyphens between words. Each server needs an HTTPS
+`url` identifying its Streamable HTTP endpoint. Optionally describe the
+service in `description`. The harness can connect with the user’s credentials
+or the host can use an existing connector (see Hosts). For work that requires
+the user’s computer, use an unsandboxed script.
 
-For discovery, a stage's `mcp_servers` names each server it can use. Set
-`tools` to `all` or an explicit list (empty permits none). Optional `guidance`
-maps tool names to instructions. Discovery applies only to that stage.
+A child Agent Plan can also use the top-level Agent Plan’s servers.
+Use servers the harness supplies without declaring them. Their names are
+reserved and the Agent Plan requires a harness that supplies them.
 
-An `mcp` component calls one `tool` on a `server`, with its input as the
-tool's arguments. `input`, `with` and `returns` work as for a child plan. `result`
-is the tool's structured content, else its text, parsed when it's JSON. A
-result with neither, such as one that is only images or files, fails the
-action, and so does a tool's error result.
+### Choosing tools
+
+- To let the runner choose tools for one stage, put the server name under
+  that stage’s `mcp_servers`. Under the name, set `tools` to `all` or list
+  permitted tool names. An empty list allows none. Optional `guidance` maps
+  tool names to instructions.
+- To call a specific tool, define an `mcp` component with `server` and `tool`.
+  Supply arguments through `input` and `with`. Offer it in `tools` or run it
+  automatically as an effect.
+
+In `returns`, `result` holds structured content if available, otherwise
+text parsed as JSON when possible. An error result or a response with
+neither structured content nor text (such as images alone) fails the action.
 
 ```yaml
 # WORKFLOW.md
@@ -1053,16 +1085,17 @@ components:
 tools: [find-issues]
 ```
 
-A harness may provide MCP servers of its own, under names it reserves. A
-plan calls their tools without listing them, can't list a server of its
-own under one of those names, and runs only on harnesses that provide them.
-
 ### Tool contracts
 
-A server can record the interface of each tool the plan calls, so that
-whatever carries out a call can be checked against what the plan
-expects: the harness calling the server, or a host calling through a
-connector its user already signed in to (see Hosts).
+To restrict calls and detect changes, map tool names to interfaces under
+the server’s `tools` in `WORKFLOW.md`. Record each `inputSchema` and the
+`outputSchema` if the provider declares one. The result must match the
+provider’s output schema.
+
+With this mapping the caller rejects unlisted tools and compares each
+interface before calling through a server or host connector. It rejects
+changes except for descriptions, titles, examples and list order in fields
+such as `required` and `enum`.
 
 ```yaml
 mcp_servers:
@@ -1097,36 +1130,23 @@ mcp_servers:
           required: [id]
 ```
 
-`tools` holds each tool's `inputSchema`, and its `outputSchema` when it
-declares one. A server that records them is called only on those tools.
-Before a call, whatever makes it compares the tool it found with the
-recorded interface, and refuses a tool that differs. The comparison ignores
-descriptions, titles and examples, and the order of lists such as `required`
-and `enum`. When the provider declares an output schema, the result must
-match it.
-
 ## Memory
 
-`memory` in `WORKFLOW.md` declares tables a plan keeps across its
-executions, for state one execution leaves for the next: a ledger of records
-already handled, a running log, a tally, or decisions on cases the stages
-didn't anticipate. Most plans need none. Each table has:
+Use `memory` in `WORKFLOW.md` for tables that keep their rows across executions,
+such as a record of work already handled. Most Agent Plans need no tables.
+Use letters, digits and underscores for table names. Avoid SQL keywords such
+as `order`. SQL treats `PrId` and `prId` as one column, so keep casing consistent.
 
-- `description`: what it holds, and when the runner reads it or writes to it.
-  The runner sees it beside each directly accessible table on every stage.
-- `schema`: optional JSON Schema for one row. Every row written must match it.
-- `runner_access` controls direct access by the runner. `append-only` (the default)
-  allows reads and appends. `read-write` also allows updates and deletes.
-  `script-only` blocks all direct reads and writes, including SQL joins.
-  Scripts have full access in every mode. Use `script-only` when a script
-  should decide which rows to return or change. Keep the access checks in
-  the script and return only the data the runner may see.
+| Field under each table | Value |
+| --- | --- |
+| `description` | Required. Explain what the table holds and when to read or write it. The runner sees this for each accessible table at every stage. |
+| `schema` | Optional JSON Schema each row must match. |
+| `runner_access` | `append-only` (default) allows reads and appends. `read-write` also allows updates and deletes. `script-only` blocks direct access, including SQL joins. |
 
-A table's name is letters, digits and underscores, and not a SQL keyword
-like `order`. A child plan declares the tables it uses; they're the same
-tables as its parent's of that name, so it declares them with the same
-`runner_access` and `schema`. Row keys that differ only in case are one
-column to SQL, so a row can't add `PrId` to a table with `prId`.
+A child must declare each table it uses. A table with the same name as a
+parent table shares its rows and must have the same `schema` and `runner_access`.
+Scripts always have full access. For `script-only`, enforce access in the
+script and return only rows the runner may see.
 
 ```yaml
 memory:
@@ -1140,30 +1160,29 @@ memory:
       required: [prId]
 ```
 
-The runner reaches the tables through two tools, `read-file` and
-`write-file`, whose names a stage's own tools can't take. Each harness has its
-own URIs for the list of accessible tables and for each table, and tells the
-runner what they are:
+### Runner access
 
-- `read-file` on the list: `mode: "raw"` returns each table's name, columns and
-  row count, and `mode: "sql"` runs a SQLite SELECT over all of them and
-  returns only the result rows; `rowid` is a row's stable id, increasing with
-  insertion. On one table, `mode: "raw"` returns its rows.
-- `write-file` with `memory-append-rows`. For a `read-write` table, also
-  `memory-delete-rows` and `memory-update-rows`, which change the rows a
-  SQLite `where` matches, and only when it matches `expectedRowCount` rows.
+The harness supplies URIs for the list of accessible tables and each table.
 
-Keep rows small, a key and a time rather than the record: a table holds at
-most 50,000 rows of up to 64 KB each. A table that grows on every execution
-shouldn't be read whole: give the stage the exact query that reduces it, like
-`WITH fetched(id) AS (VALUES ('12'), ('15')) SELECT id FROM fetched WHERE id NOT IN (SELECT prId FROM reminded)`.
-Append a record once it's handled, not when it's picked, so a failed
-execution doesn't mark it done.
+- `read-file` with `mode: "raw"` on the list returns names, columns and row
+  counts. On one table it returns rows. Use `mode: "sql"` on the list to run
+  a SQLite SELECT across accessible tables and return only matching rows.
+  Each `rowid` is stable and increases with insertion.
+- Use `write-file` with `memory-append-rows` to add rows. For `read-write`
+  tables, `memory-delete-rows` and `memory-update-rows` apply only when a
+  SQLite `where` matches exactly `expectedRowCount` rows.
 
-A runner's query can only read tables it can access directly.
+Keep rows small. Each table holds up to 50,000 rows of at most 64 KB each.
+For a growing table, give the stage a query that selects only what it needs,
+such as `WITH fetched(id) AS (VALUES ('12'), ('15')) SELECT id FROM fetched WHERE id NOT IN (SELECT prId FROM reminded)`.
+Append a record after handling it so a failure leaves the work pending.
 
-A script has the tables of its plan in `memory`, each under its name, with
-rows typed as its `schema` says, or as `Record<string, unknown>` without one:
+### Script access
+
+Access tables by name under `memory`. The row type comes from `schema` or
+defaults to `Record<string, unknown>`. Write only strings, numbers, booleans
+or null as field values. Use SQLite conditions for `where` and `expectedRows`
+for the count.
 
 ```ts
 interface MemoryTable<Row> {
@@ -1177,9 +1196,9 @@ interface MemoryTable<Row> {
 }
 ```
 
-`memory.query(sql)` returns the rows a SQLite SELECT over the tables gives, so
-a table named `query` is reached only that way. The script gives their type, and
-nothing checks it against the query.
+`memory.query(sql)` returns rows from a SQLite SELECT. Use it to reach a
+table named `query`. The script supplies the result type without a check
+against the query.
 
 ```ts
 await memory.reminded.append([{ prId: "12", remindedAt: "2026-01-05" }]);
@@ -1192,48 +1211,38 @@ const [old] = await memory.query<{ n: number }>(
 await memory.reminded.delete({ where, expectedRows: old?.n ?? 0 });
 ```
 
-`where` is as for the runner's tools. A script can delete and update the rows of
-any declared table, whatever its `runner_access`. A value in a row it writes is a
-string, a number, a boolean or null.
-
 ## Custom tools
 
-A `custom-tool` component calls a tool the format doesn't define, such as a
-shell or a browser. `tool` is a name the harness knows it by. The format says
-nothing of what the tool takes or returns: that is between the plan and the
-harnesses it runs on. A harness that knows no tool by that name reports the
-component unsupported.
+Use `custom-tool` for an engine-specific capability such as a shell or browser.
+Set `tool` to the name the engine recognizes. It defines the inputs and result
+and reports unknown tools as unsupported. The harness may accept extra fields.
 
-With no `input`, the tool's own inputs apply. A plan can declare the ones
-the runner may give under `input`, and fix others under `with`, as for other
-actions. A harness can take fields of its own beside these.
-
-A harness that restricts its runner lets it use the tool only in the stages
-that offer it.
+Omit `input` to use the tool’s own inputs. To limit the arguments the runner
+can supply, declare them in `input` and bind fixed arguments in `with`.
+A harness that restricts the runner allows calls only in stages offering
+the tool.
 
 ## Hosts
 
-When the runner is a host's own agent, the host can carry out a stage's
-actions with its own tools: the connectors its user already signed in to,
-and tools built into it. The harness still keeps the execution's state and
-holds the host to the stage: which tools it may call, and with which
-arguments.
+A host can use its built-in tools and signed-in connectors for actions its
+own agent runs. The engine keeps execution state and enforces the stage’s
+tool and argument restrictions. The host and engine choose how to communicate.
 
-How a harness and a host talk is theirs to define. The format has two
-things for it.
+### MCP components on a host’s connector
 
-### MCP components on a host's connector
-
-An `mcp` component on a server that records its tools can run through the
-host's connector to the service at the server's `url`, matched to the
-recorded `tools`. Use `input` to describe arguments the runner can supply on
-a tool call. Use `with` to supply constants or expressions, including all
-required arguments for effects. The host must pass each bound argument exactly as specified.
+Match the connector to the server’s `url` and recorded `tools`. Declare
+arguments the runner supplies under `input`. Bind constants and expressions
+in `with`, including all required arguments for effects. The host must pass
+every bound argument exactly as specified.
 
 ### Passing results between calls
 
-Use `returns` to save a value under a declared data key. A later action can
-bind that key to an input with `with`.
+Save a value under a declared data key with `returns` and use it in a later
+action’s `with`. When the engine enforces host calls, `collect-data` cannot
+overwrite keys set by `returns`.
+
+This example uses the `tracker` server from Tool contracts. The first call
+saves the ticket ID for the second. The runner supplies only `text` each time.
 
 ```yaml
 # WORKFLOW.md
@@ -1271,8 +1280,16 @@ next: comment
 tools: [comment]
 ```
 
-The first call saves the ticket ID for the second call to use. The runner
-supplies only `text` for each call.
+## Editing and portability
 
-Where a harness enforces a host's calls, the runner's `collect-data` can't
-overwrite keys set by `returns`.
+Preserve shared binding names. Keep account identity, deployment endpoints,
+transport, credentials, memory rows, activation and in-flight state outside
+the shared folder. Export effective retry and failure policies when harness
+defaults differ. Keep reporting preferences in deployment settings.
+
+Allow editing before bindings exist. A read-only view can show `no-unset-data`
+as a warning so the author can open and fix the files. Preserve unfamiliar
+component types and fields, events and designs. Reject a lossy save and
+identify the file and field path. Explain unsupported features before running
+an Agent Plan and block activation until required capabilities and bindings
+are available.
