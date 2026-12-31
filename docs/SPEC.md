@@ -697,6 +697,11 @@ A later stage can wait for results with a `child_output` precondition whose
 the engine tells the parent and applies only mappings that read at least one
 `result` key and have every key they read. This preserves partial results.
 
+A child that the caller waits for can start well and fail, stop or time out
+later. That also counts as the action failing, so `on_failure: halt` stops the
+caller after saving those partial results. With `blocking: false`, `on_failure`
+covers only a failure to start.
+
 ### Returning child data
 
 For both kinds of child, `returns` controls what the caller learns and what
