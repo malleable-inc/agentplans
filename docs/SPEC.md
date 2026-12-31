@@ -328,7 +328,7 @@ neither can have an effect's.
   - If an effect binds individual fields of an object, bind all of that
     object's required fields.
 - `name`: what a harness can show people in place of its key, such as `Request approval`. Left out, they see the key. Everything that refers to it uses the key.
-- `returns`: data keys set from `result`. A key set to `{ append: … }` adds to a list instead. A script's `result` is its outputs. When a path of `result` isn't there, such as the first item of an empty list, its key is left as it was, the other keys are set, and the runner is told. An expression that computes from a missing value fails the action.
+- `returns`: data keys set from `result`. An `agent` component's also says what its caller is told (see Skills, subagents and child plans). A key set to `{ append: … }` adds to a list instead. A script's `result` is its outputs. When a path of `result` isn't there, such as the first item of an empty list, its key is left as it was, the other keys are set, and the runner is told. An expression that computes from a missing value fails the action.
 - `design`: an optional presentation hint (see Message designs).
 - `retry`: total `attempts` and optional `delay` between attempts, after any
   failure. Left out, an action runs once, except that a script that crashes or
@@ -505,7 +505,7 @@ A skill runs in one of three ways:
   that follows the skill, with every one of the child's components as a tool.
   Its `data` is what it's given and what it hands back, and its `model` is the
   one its runner should use. It can't complete until it has set every key the
-  calling component's `returns` reads from `result`; give a key it may leave
+  calling component's `returns` lists or reads from `result`; give a key it may leave
   unset a `default`, such as `null`. It has no entry points. It can
   call its tools as often as it needs, and ends with `complete-stage`, but it
   can't pause, since its caller is waiting for it: it doesn't get `render-ui`,
@@ -522,6 +522,16 @@ inputs and `with` values become the child's initial data.
 - At `timeout`, request cancellation, merge available mapped partial results once, close the join and report the timeout. Don't wait for cancellation or accept late writes, even if cancellation fails. External effects remain and required preconditions still apply.
 - A child plan that fails, is stopped or times out still hands back the data it had set: each entry of `returns` whose keys of `result` it had all set runs. The others, and entries that read nothing from `result`, are skipped. This is the exception to failed actions committing no outputs. The parent is told that it failed.
 - When a child finishes, its `returns` run with the child's data as `result`. Use `append` to collect one entry per child.
+- `returns` says what the caller gets back when the child finishes, for both kinds of child. List keys to tell the caller those values, or use `"*"` for every value the child set. Use a map to also save values in the caller's data. A list can mix all three. Without `returns`, the caller is told only that the child finished.
+
+  | `returns` | Saved in the caller's data | Told to the caller |
+  | --- | --- | --- |
+  | `{ summary: "${{ result.summary }}" }` | what the map reads | the same |
+  | `[passed, reason]`: keys of the child's data | nothing | those keys |
+  | `"*"`, with its quotes | nothing | every value the child set |
+  | `["*", { summary: "${{ result.summary }}" }]` | what the map reads | every value the child set |
+
+  A child's secret is never told, and a list can't name one (`no-secret-in-returns`). Every value the child set means those that differ from what it was given and from their defaults. When a stage effect starts a subagent, no runner called it, so don't count on the stage's runner being told: map whatever the stage needs. Other components' runners see the whole result, so their `returns` is only a map.
 - Two child plans on one stage can't set the same key unless both `append` to it (`no-conflicting-returns`).
 - A later stage can use preconditions to wait for child results, naming the component in `from`.
 - An effect can start one too, once each time it runs.

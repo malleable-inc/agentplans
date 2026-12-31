@@ -178,6 +178,49 @@
         }
       ]
     },
+    "agentReturns": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/returns"
+        },
+        {
+          "type": "string",
+          "const": "*"
+        },
+        {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "$ref": "#/$defs/returns"
+              }
+            ]
+          }
+        }
+      ],
+      "description": "What the caller gets back when the child finishes. List keys to tell the caller those values, or use `\"*\"` for every value the child set. Use a map to also save values in the caller’s data. A list can mix all three. Without `returns`, the caller is told only that the child finished. Secrets are never told.",
+      "examples": [
+        {
+          "summary": "${{ result.summary }}"
+        },
+        [
+          "passed",
+          "reason"
+        ],
+        "*",
+        [
+          "*",
+          {
+            "summary": "${{ result.summary }}"
+          }
+        ]
+      ]
+    },
     "with": {
       "type": "object",
       "description": "Map each argument name or nested field path, such as `startTime.timeZone`, to a fixed value or a `${{ }}` expression. The runner cannot see or change these inputs. The host must pass them exactly as supplied. If an automatic action binds individual fields of an object, bind every required field of that object."
@@ -1089,7 +1132,7 @@
         },
         "returns": {
           "default": {},
-          "$ref": "#/$defs/returns"
+          "$ref": "#/$defs/agentReturns"
         },
         "description": {
           "$ref": "#/$defs/description"
@@ -1132,7 +1175,7 @@
         "skill"
       ],
       "title": "agent",
-      "description": "Each call starts one child execution of the skill’s `WORKFLOW.md`. The component’s inputs and `with` values supply the child’s initial data. A child Agent Plan with stages starts at the first entry point a caller can invoke and can wait for people to respond. A skill without stages runs as a subagent in its own context. It uses its components as tools and finishes without waiting for anyone. By default the parent waits for the child to finish. Set `blocking: false` to let the parent continue immediately. The runner can then start child executions in parallel by calling the tool once per person. When a child finishes, `returns` can read its data through `result`.",
+      "description": "Each call starts one child execution of the skill’s `WORKFLOW.md`. The component’s inputs and `with` values supply the child’s initial data. A child Agent Plan with stages starts at the first entry point a caller can invoke and can wait for people to respond. A skill without stages runs as a subagent in its own context. It uses its components as tools and finishes without waiting for anyone. By default the parent waits for the child to finish. Set `blocking: false` to let the parent continue immediately. The runner can then start child executions in parallel by calling the tool once per person. When a child finishes, `returns` can read its data through `result`, and says what the caller gets back.",
       "examples": [
         {
           "type": "agent",
