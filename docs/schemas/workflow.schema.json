@@ -1077,8 +1077,7 @@
           "description": "`search` takes a `query` and returns a `results` list with a title, URL and snippet for each match. `fetch` takes a `url` and returns the final `url` and page `text`."
         },
         "cache": {
-          "default": false,
-          "description": "How long the engine can reuse a successful result for the same inputs and access. Defaults to `false`.",
+          "description": "How long the engine can reuse a successful result for the same inputs and access. `false` allows no reuse. If omitted, the harness decides.",
           "anyOf": [
             {
               "type": "boolean",

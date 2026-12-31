@@ -450,7 +450,7 @@ components:
     type: script
     path: scripts/pi.ts
     input:
-      digits: { type: integer, minimum: 1, description: How many decimal places. }
+      digits: { type: integer, minimum: 1, description: "How many decimal places." }
       groupSize: { type: integer }
     output:
       piDigits: { type: string }
@@ -468,8 +468,9 @@ tools: [compute-pi]
 A `web` component works without a host. `search` takes a string `query` and
 returns `{ results: [{ title, url, snippet }] }`. `fetch` takes a string `url`
 and returns `{ url, text }` with the final URL. All fields are strings except
-the results list and its objects. `cache` defaults to `false`. A duration permits
-reuse of a successful result for identical inputs and access scope up to that age.
+the results list and its objects. A `cache` duration permits reuse of a successful
+result for identical inputs and access scope up to that age. `false` permits none.
+If omitted, the harness decides.
 
 ### Sleep
 
@@ -803,7 +804,7 @@ components:
     type: script
     path: scripts/pi.ts
     input:
-      digits: { type: integer, minimum: 1, description: How many decimal places. }
+      digits: { type: integer, minimum: 1, description: "How many decimal places." }
       groupSize: { type: integer }
     output:
       piDigits: { type: string }
