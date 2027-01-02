@@ -229,7 +229,7 @@ and describe the stage in one sentence. After the frontmatter, write a
 | Frontmatter field | Value |
 | --- | --- |
 | `preconditions` | List of conditions for entering this stage. Omit on a starting stage. |
-| `collects` | List of data keys that must have values before the stage can finish. |
+| `collects` | List of data keys that must have values before the stage can finish. A key that was set to `null` counts. |
 | `on_begin` | Ordered list of component names to run on entry. |
 | `waits_for` | Put a nonempty mapping of triggers under `any_of`, even for a single trigger. |
 | `notify` | Optional list of component names to run after opening the triggers. Requires `waits_for`. A notifier can call a subagent but cannot start a child Agent Plan. |
